@@ -7,6 +7,10 @@ define('REQUIRE_AUTH', true);
 // 2. Load the global Umbrella Bootstrapper
 require_once __DIR__ . '/../../../config/bootstrap.php';
 
+// Dynamically determine current site protocol and domain (works for prod, staging, localhost)
+$protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https" : "http";
+$baseUrl  = $protocol . "://" . $_SERVER['HTTP_HOST'];
+
 // --- THE NAVIGATION FIX ---
 $db = Database::getConnection();
 
@@ -35,7 +39,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
     $fileName = time() . '_' . basename($_FILES['pdf']['name']);
     if (move_uploaded_file($_FILES['pdf']['tmp_name'], $uploadDir . $fileName)) {
-      $target_url = "https://tools.fpca.tech/uploads/" . $fileName;
+      // Dynamic upload URL determination
+      $target_url = $baseUrl . "/uploads/" . $fileName;
     }
   }
 
@@ -209,17 +214,14 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
     }
   }
 
-  // THE FIXED CLIPBOARD HELPER: Dynamic Clipboard Router
+  // DYNAMIC CLIPBOARD HELPER: Uses window.location.origin instead of hardcoded domain
   function copySlug(slug, buttonElement) {
-    // Automatically builds the clean route matching your rewrite configurations
-    const fullUrl = `https://tools.fpca.tech/redirect/${slug}`;
+    const fullUrl = `${window.location.origin}/redirect/${slug}`;
 
     // Uses the browser standard Async Clipboard API
     navigator.clipboard.writeText(fullUrl).then(() => {
-      // Cache the original SVG layout string 
       const originalSvg = buttonElement.innerHTML;
 
-      // Swap out the copy sheets icon with a clean green checkmark
       buttonElement.classList.remove('text-slate-400', 'hover:text-blue-600');
       buttonElement.classList.add('text-emerald-500');
       buttonElement.innerHTML = `
@@ -228,7 +230,6 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                 </svg>
             `;
 
-      // Revert the button state back to standard slate after 2 seconds
       setTimeout(() => {
         buttonElement.classList.remove('text-emerald-500');
         buttonElement.classList.add('text-slate-400', 'hover:text-blue-600');
