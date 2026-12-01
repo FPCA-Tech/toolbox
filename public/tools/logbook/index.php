@@ -334,7 +334,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
               <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                 <div class="space-y-2 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-mono text-slate-400">#<?= $id; ?></span>
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues" class="text-xs font-mono font-bold text-slate-400 hover:text-blue-600 transition">#<?= $id; ?></a>
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getStatusBadgeClasses($status); ?>">
                       <?= e(TechLogbookRepository::getStatusLabel($status)); ?>
                     </span>
@@ -350,7 +350,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   </div>
 
                   <h3 class="text-base font-bold text-slate-900">
-                    <?= e($row['issue_summary'] ?: 'Reported Issue'); ?>
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues" class="hover:text-blue-700 transition">
+                      <?= e($row['issue_summary'] ?: 'Reported Issue'); ?>
+                    </a>
                   </h3>
 
                   <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100"><?= e($row['notes']); ?></p>
@@ -372,6 +374,10 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
 
                 <!-- Quick Status Actions -->
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues"
+                    class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition">
+                    View
+                  </a>
                   <?php if ($status !== 'in_progress'): ?>
                     <form method="POST" action="<?= $actionUrl; ?>">
                       <?= $csrfInput; ?>
@@ -520,10 +526,14 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   </td>
                   <td class="px-4 py-3.5 text-xs text-slate-700 max-w-md whitespace-pre-line"><?= e($row['notes']); ?></td>
                   <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-2">
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=logs"
+                      class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold">
+                      View
+                    </a>
                     <?php if (!empty($row['is_issue'])): ?>
                       <a href="?tab=issues&status=all&highlight=<?= $id; ?>"
                         class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
-                        View Issue
+                        In Tracker
                       </a>
                     <?php else: ?>
                       <form method="POST" action="<?= $actionUrl; ?>" class="inline">

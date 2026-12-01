@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } else {
         $newId = $result['id'];
         if ($formData['is_issue'] && $newId > 0 && $result['log'] !== null) {
-          $trackerUrl = getAppUrl('/tools/logbook/?highlight=' . $newId);
+          $trackerUrl = getAppUrl('/tools/logbook/view.php?id=' . $newId . '&from=issues');
           $mailResult = Mailer::sendIssueAlert($result['log'], $trackerUrl);
           TechLogbookRepository::recordNotificationResult($pdo, $newId, $mailResult['sent'], $mailResult['error']);
         }
@@ -391,8 +391,11 @@ require __DIR__ . '/../../templates/logbook/header.php';
                       </div>
                     <?php endif; ?>
 
-                    <div class="mt-2.5 text-[11px] text-slate-400">
-                      Logged by <span class="font-semibold text-slate-600"><?= e($issue['volunteer_name']); ?></span>
+                    <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <span>Logged by <span class="font-semibold text-slate-600"><?= e($issue['volunteer_name']); ?></span></span>
+                      <a href="/logbook/view.php?id=<?= (int) $issue['id']; ?>&amp;from=index" class="font-semibold text-blue-600 hover:text-blue-800 transition">
+                        View Details &rarr;
+                      </a>
                     </div>
                   </article>
                 <?php endforeach; ?>
@@ -457,8 +460,11 @@ require __DIR__ . '/../../templates/logbook/header.php';
                       </div>
                     <?php endif; ?>
 
-                    <div class="mt-2.5 text-[11px] text-slate-400">
-                      Logged by <span class="font-semibold text-slate-600"><?= e($entry['volunteer_name']); ?></span>
+                    <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <span>Logged by <span class="font-semibold text-slate-600"><?= e($entry['volunteer_name']); ?></span></span>
+                      <a href="/logbook/view.php?id=<?= (int) $entry['id']; ?>&amp;from=index" class="font-semibold text-blue-600 hover:text-blue-800 transition">
+                        View Details &rarr;
+                      </a>
                     </div>
                   </article>
                 <?php endforeach; ?>
