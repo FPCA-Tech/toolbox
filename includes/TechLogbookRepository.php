@@ -461,6 +461,14 @@ class TechLogbookRepository
       $params[] = $filters['severity'];
     }
 
+    if (!empty($filters['since_date'])) {
+      $parsedSince = DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['since_date']);
+      if ($parsedSince && $parsedSince->format('Y-m-d') === $filters['since_date']) {
+        $where[] = 'service_date >= ?';
+        $params[] = $filters['since_date'];
+      }
+    }
+
     if (!empty($filters['search'])) {
       $term = '%' . trim((string) $filters['search']) . '%';
       if ($includePrivateSearch) {

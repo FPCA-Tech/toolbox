@@ -98,7 +98,12 @@ try {
   $loadIssuesError = true;
 }
 try {
-  $recentLogs = TechLogbookRepository::getPublicLogs($db, [], 25, 0);
+  $recentLogs = TechLogbookRepository::getPublicLogs(
+    $db,
+    ['since_date' => date('Y-m-d', strtotime('-14 days'))],
+    25,
+    0
+  );
 } catch (Throwable $e) {
   error_log('Public Logbook Recent Logs Error: ' . $e->getMessage());
   $loadRecentError = true;
@@ -368,28 +373,28 @@ foreach ($services as $key => $svc) {
       <aside class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
         <!-- Aside Tabs -->
         <div class="flex border-b border-slate-200 bg-slate-50/70 px-4 sm:px-5 pt-3 gap-4" role="tablist">
-          <button type="button" id="tabActiveIssues" role="tab" aria-selected="true"
-            onclick="switchAsideTab('issues')"
-            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-blue-600 text-blue-700 flex items-center gap-1.5 cursor-pointer transition">
-            <span>Active Issues</span>
-            <span class="px-2 py-0.5 rounded-full text-[11px] <?= count($activeIssues) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'; ?>">
-              <?= count($activeIssues); ?>
-            </span>
-          </button>
-
-          <button type="button" id="tabRecentEntries" role="tab" aria-selected="false"
+          <button type="button" id="tabRecentEntries" role="tab" aria-selected="true"
             onclick="switchAsideTab('recent')"
-            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer transition">
+            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-blue-600 text-blue-700 flex items-center gap-1.5 cursor-pointer transition">
             <span>Recent Entries</span>
             <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700">
               <?= count($recentLogs); ?>
+            </span>
+          </button>
+
+          <button type="button" id="tabActiveIssues" role="tab" aria-selected="false"
+            onclick="switchAsideTab('issues')"
+            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer transition">
+            <span>Active Issues</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] <?= count($activeIssues) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'; ?>">
+              <?= count($activeIssues); ?>
             </span>
           </button>
         </div>
 
         <div class="p-5 sm:p-6">
           <!-- Panel 1: Active Issues -->
-          <div id="panelActiveIssues">
+          <div id="panelActiveIssues" class="hidden">
             <p class="text-xs text-slate-500 mb-4">Check here before flagging something already reported.</p>
 
             <?php if ($loadIssuesError): ?>
@@ -467,9 +472,9 @@ foreach ($services as $key => $svc) {
             <?php endif; ?>
           </div>
 
-          <!-- Panel 2: Most Recent 25 Entries -->
-          <div id="panelRecentEntries" class="hidden">
-            <p class="text-xs text-slate-500 mb-4">Showing the 25 most recent notes from the tech team.</p>
+          <!-- Panel 2: Recent Entries (Last 2 Weeks, up to 25) -->
+          <div id="panelRecentEntries">
+            <p class="text-xs text-slate-500 mb-4">Showing notes from the last 2 weeks (up to 25 most recent).</p>
 
             <?php if ($loadRecentError): ?>
               <div class="bg-red-50 text-red-800 text-xs p-3.5 rounded-xl border border-red-200">
@@ -477,8 +482,8 @@ foreach ($services as $key => $svc) {
               </div>
             <?php elseif (empty($recentLogs)): ?>
               <div class="text-center py-10 px-4 bg-slate-50 border border-slate-200 rounded-xl">
-                <p class="text-sm font-bold text-slate-700">No entries yet</p>
-                <p class="text-xs text-slate-500 mt-1">Submitted notes will appear here.</p>
+                <p class="text-sm font-bold text-slate-700">No entries in the last 2 weeks</p>
+                <p class="text-xs text-slate-500 mt-1">Submitted notes appear here, or check the full logbook history below.</p>
               </div>
             <?php else: ?>
               <div class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
