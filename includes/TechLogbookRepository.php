@@ -14,6 +14,7 @@ class TechLogbookRepository
         'lighting' => 'Lighting',
         'slides' => 'Slides',
         'livestream' => 'Livestream',
+        'general' => 'General / Overall Worship',
       ],
     ],
     'sanctuary' => [
@@ -25,6 +26,7 @@ class TechLogbookRepository
         'audio' => 'Audio',
         'slides' => 'Slides',
         'livestream' => 'Livestream',
+        'general' => 'General / Overall Worship',
       ],
     ],
   ];
@@ -45,6 +47,7 @@ class TechLogbookRepository
     'lighting' => 'Lighting',
     'slides' => 'Slides',
     'livestream' => 'Livestream',
+    'general' => 'General / Overall Worship',
   ];
 
   private const SEVERITIES = [
@@ -275,7 +278,7 @@ class TechLogbookRepository
     if (!self::isValidService($serviceKey)) {
       $errors[] = 'Please select a valid location.';
     } elseif (!self::isValidServicePost($serviceKey, $techPost)) {
-      $errors[] = 'Please select a valid area for the chosen location.';
+      $errors[] = 'Please select a valid role for the chosen location.';
     }
 
     if (!self::isValidDate($serviceDate)) {

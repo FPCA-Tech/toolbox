@@ -287,9 +287,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
       </div>
 
       <div>
-        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Area</label>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Role</label>
         <select name="post" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
-          <option value="">All Areas</option>
+          <option value="">All Roles</option>
           <?php foreach ($allPosts as $pKey => $pLabel): ?>
             <option value="<?= e($pKey); ?>" <?= $filterPost === $pKey ? 'selected' : ''; ?>>
               <?= e($pLabel); ?>
@@ -489,7 +489,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             <thead class="bg-slate-50 text-slate-400 font-bold text-[10px] uppercase tracking-widest">
               <tr>
                 <th class="px-4 py-3">Date / Location</th>
-                <th class="px-4 py-3">Area / Volunteer</th>
+                <th class="px-4 py-3">Role / Volunteer</th>
                 <th class="px-4 py-3">Outcome</th>
                 <th class="px-4 py-3">Notes</th>
                 <th class="px-4 py-3 text-right">Actions</th>

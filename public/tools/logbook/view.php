@@ -222,7 +222,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             </dd>
           </div>
           <div>
-            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Area</dt>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Role</dt>
             <dd class="mt-1.5">
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700">
                 <?= e($areaLabel); ?>

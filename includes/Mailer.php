@@ -186,7 +186,7 @@ Summary: {$summary}
 
 Location: {$serviceLabel}
 Date: {$dateFormatted}
-Area: {$postLabel}
+Role: {$postLabel}
 Reported By: {$volunteer}
 Outcome: {$outcomeLabel}
 
@@ -252,7 +252,7 @@ TEXT;
           <td style="padding:6px 0; color:#0f172a;">{$safeDate}</td>
         </tr>
         <tr>
-          <td style="padding:6px 0; color:#64748b; font-weight:600;">Area:</td>
+          <td style="padding:6px 0; color:#64748b; font-weight:600;">Role:</td>
           <td style="padding:6px 0; color:#0f172a; font-weight:600;">{$safePost}</td>
         </tr>
         <tr>

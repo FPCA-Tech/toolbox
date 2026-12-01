@@ -10,7 +10,7 @@ $services = TechLogbookRepository::getServices();
 $allPosts = TechLogbookRepository::getAllPosts();
 
 $filterLocation = trim((string) ($_GET['location'] ?? ''));
-$filterArea = trim((string) ($_GET['area'] ?? ''));
+$filterRole = trim((string) ($_GET['role'] ?? $_GET['area'] ?? ''));
 $filterOutcome = trim((string) ($_GET['outcome'] ?? ''));
 $filterOnlyIssues = !empty($_GET['issues']);
 $filterSearch = trim((string) ($_GET['q'] ?? ''));
@@ -19,7 +19,7 @@ $perPage = 30;
 
 $filters = [
   'service_key' => $filterLocation,
-  'tech_post' => $filterArea,
+  'tech_post' => $filterRole,
   'outcome' => $filterOutcome,
   'only_issues' => $filterOnlyIssues,
   'issue_status' => 'all',
@@ -46,7 +46,7 @@ try {
 
 $baseQuery = [
   'location' => $filterLocation,
-  'area' => $filterArea,
+  'role' => $filterRole,
   'outcome' => $filterOutcome,
   'issues' => $filterOnlyIssues ? '1' : null,
   'q' => $filterSearch,
@@ -81,11 +81,11 @@ require __DIR__ . '/../../templates/logbook/header.php';
       </div>
 
       <div>
-        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Area</label>
-        <select name="area" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
-          <option value="">All Areas</option>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Role</label>
+        <select name="role" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
+          <option value="">All Roles</option>
           <?php foreach ($allPosts as $pKey => $pLabel): ?>
-            <option value="<?= e($pKey); ?>" <?= $filterArea === $pKey ? 'selected' : ''; ?>>
+            <option value="<?= e($pKey); ?>" <?= $filterRole === $pKey ? 'selected' : ''; ?>>
               <?= e($pLabel); ?>
             </option>
           <?php endforeach; ?>
