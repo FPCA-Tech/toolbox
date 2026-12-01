@@ -333,11 +333,98 @@ class TechLogbookRepository
     ];
   }
 
+  /**
+   * Publicly visible logbook entries (safe fields only; private admin notes hidden).
+   */
+  public static function getPublicLogs(PDO $pdo, array $filters = [], int $limit = 25, int $offset = 0): array
+  {
+    self::ensureSchema($pdo);
+    $limit = max(1, min(100, $limit));
+    $offset = max(0, $offset);
+
+    [$whereSql, $params] = self::buildFilterClauses($filters, false);
+
+    $sql = "
+      SELECT id, service_key, service_date, tech_post, volunteer_name,
+             outcome, notes, is_issue, issue_summary, severity, issue_status,
+             CASE WHEN show_admin_notes_public = 1 THEN admin_notes ELSE NULL END AS public_admin_notes,
+             resolved_at, created_at
+      FROM tech_logs
+      {$whereSql}
+      ORDER BY service_date DESC, created_at DESC
+      LIMIT ? OFFSET ?
+    ";
+
+    $stmt = $pdo->prepare($sql);
+    $idx = 1;
+    foreach ($params as $param) {
+      $stmt->bindValue($idx++, $param);
+    }
+    $stmt->bindValue($idx++, $limit, PDO::PARAM_INT);
+    $stmt->bindValue($idx, $offset, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll();
+  }
+
+  public static function countPublicLogs(PDO $pdo, array $filters = []): int
+  {
+    self::ensureSchema($pdo);
+    [$whereSql, $params] = self::buildFilterClauses($filters, false);
+
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM tech_logs {$whereSql}");
+    $stmt->execute($params);
+    return (int) $stmt->fetchColumn();
+  }
+
   public static function queryLogs(PDO $pdo, array $filters = [], int $limit = 150): array
   {
     self::ensureSchema($pdo);
     $limit = max(1, min(500, $limit));
 
+    [$whereSql, $params] = self::buildFilterClauses($filters, true);
+
+    $sql = "SELECT * FROM tech_logs {$whereSql}";
+
+    if (!empty($filters['only_issues'])) {
+      $sql .= "
+        ORDER BY
+          CASE issue_status
+            WHEN 'open' THEN 0
+            WHEN 'in_progress' THEN 1
+            WHEN 'resolved' THEN 2
+            WHEN 'dismissed' THEN 3
+            ELSE 4
+          END,
+          CASE severity
+            WHEN 'urgent' THEN 0
+            WHEN 'normal' THEN 1
+            ELSE 2
+          END,
+          service_date DESC,
+          created_at DESC
+      ";
+    } else {
+      $sql .= ' ORDER BY service_date DESC, created_at DESC';
+    }
+
+    $sql .= ' LIMIT ?';
+    $stmt = $pdo->prepare($sql);
+    $idx = 1;
+    foreach ($params as $param) {
+      $stmt->bindValue($idx++, $param);
+    }
+    $stmt->bindValue($idx, $limit, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll();
+  }
+
+  /**
+   * Builds shared WHERE clauses and bound parameters for public and admin queries.
+   */
+  private static function buildFilterClauses(array $filters, bool $includePrivateSearch): array
+  {
     $where = [];
     $params = [];
 
@@ -376,47 +463,17 @@ class TechLogbookRepository
 
     if (!empty($filters['search'])) {
       $term = '%' . trim((string) $filters['search']) . '%';
-      $where[] = '(volunteer_name LIKE ? OR notes LIKE ? OR issue_summary LIKE ? OR admin_notes LIKE ?)';
-      array_push($params, $term, $term, $term, $term);
+      if ($includePrivateSearch) {
+        $where[] = '(volunteer_name LIKE ? OR notes LIKE ? OR issue_summary LIKE ? OR admin_notes LIKE ?)';
+        array_push($params, $term, $term, $term, $term);
+      } else {
+        $where[] = '(volunteer_name LIKE ? OR notes LIKE ? OR issue_summary LIKE ? OR (show_admin_notes_public = 1 AND admin_notes LIKE ?))';
+        array_push($params, $term, $term, $term, $term);
+      }
     }
 
-    $sql = 'SELECT * FROM tech_logs';
-    if (!empty($where)) {
-      $sql .= ' WHERE ' . implode(' AND ', $where);
-    }
-
-    if (!empty($filters['only_issues'])) {
-      $sql .= "
-        ORDER BY
-          CASE issue_status
-            WHEN 'open' THEN 0
-            WHEN 'in_progress' THEN 1
-            WHEN 'resolved' THEN 2
-            WHEN 'dismissed' THEN 3
-            ELSE 4
-          END,
-          CASE severity
-            WHEN 'urgent' THEN 0
-            WHEN 'normal' THEN 1
-            ELSE 2
-          END,
-          service_date DESC,
-          created_at DESC
-      ";
-    } else {
-      $sql .= ' ORDER BY service_date DESC, created_at DESC';
-    }
-
-    $sql .= ' LIMIT ?';
-    $stmt = $pdo->prepare($sql);
-    $idx = 1;
-    foreach ($params as $param) {
-      $stmt->bindValue($idx++, $param);
-    }
-    $stmt->bindValue($idx, $limit, PDO::PARAM_INT);
-    $stmt->execute();
-
-    return $stmt->fetchAll();
+    $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
+    return [$whereSql, $params];
   }
 
   public static function updateIssue(PDO $pdo, int $id, array $data, ?int $adminUserId = null): bool

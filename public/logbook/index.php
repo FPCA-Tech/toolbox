@@ -90,12 +90,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $activeIssues = [];
+$recentLogs = [];
 $loadIssuesError = false;
+$loadRecentError = false;
 try {
   $activeIssues = TechLogbookRepository::getPublicActiveIssues($db, 25);
 } catch (Throwable $e) {
   error_log('Public Logbook Active Issues Error: ' . $e->getMessage());
   $loadIssuesError = true;
+}
+try {
+  $recentLogs = TechLogbookRepository::getPublicLogs($db, [], 25, 0);
+} catch (Throwable $e) {
+  error_log('Public Logbook Recent Logs Error: ' . $e->getMessage());
+  $loadRecentError = true;
 }
 
 $submittedSuccess = isset($_GET['submitted']) && $_GET['submitted'] === '1';
@@ -142,14 +150,17 @@ foreach ($services as $key => $svc) {
         </div>
       </div>
 
-      <div class="flex items-center gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <a href="/logbook/history.php" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold px-3 py-1.5 rounded-lg transition">
+          <span>Logbook History</span>
+        </a>
         <?php if ($isAdminLoggedIn): ?>
-          <a href="/tools/logbook/" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">
-            <span>Issue Tracker</span>
+          <a href="/tools/logbook/?tab=logs" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">
+            <span>Logbook Entries</span>
             <span>&rarr;</span>
           </a>
         <?php else: ?>
-          <a href="/tools/logbook/" class="text-slate-400 hover:text-white transition font-medium">
+          <a href="/tools/logbook/?tab=logs" class="text-slate-400 hover:text-white transition font-medium">
             Tech Director Login &rarr;
           </a>
         <?php endif; ?>
@@ -364,91 +375,202 @@ foreach ($services as $key => $svc) {
         </form>
       </section>
 
-      <!-- Known Open & In-Progress Issues -->
-      <aside class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Active &amp; Known Issues</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Check here before flagging something already reported.</p>
-          </div>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold <?= count($activeIssues) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'; ?>">
-            <?= count($activeIssues); ?> Active
-          </span>
+      <!-- Known Active Issues & Recent Entries -->
+      <aside class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <!-- Aside Tabs -->
+        <div class="flex border-b border-slate-200 bg-slate-50/70 px-4 sm:px-5 pt-3 gap-4" role="tablist">
+          <button type="button" id="tabActiveIssues" role="tab" aria-selected="true"
+            onclick="switchAsideTab('issues')"
+            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-blue-600 text-blue-700 flex items-center gap-1.5 cursor-pointer transition">
+            <span>Active Issues</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] <?= count($activeIssues) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'; ?>">
+              <?= count($activeIssues); ?>
+            </span>
+          </button>
+
+          <button type="button" id="tabRecentEntries" role="tab" aria-selected="false"
+            onclick="switchAsideTab('recent')"
+            class="pb-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer transition">
+            <span>Recent Entries</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700">
+              <?= count($recentLogs); ?>
+            </span>
+          </button>
         </div>
 
-        <?php if ($loadIssuesError): ?>
-          <div class="bg-red-50 text-red-800 text-xs p-3.5 rounded-xl border border-red-200">
-            Could not load current issues right now. You can still submit a new log entry.
-          </div>
-        <?php elseif (empty($activeIssues)): ?>
-          <div class="text-center py-10 px-4 bg-emerald-50/50 border border-emerald-100 rounded-xl">
-            <div class="text-3xl mb-2">✨</div>
-            <p class="text-sm font-bold text-emerald-900">All clear!</p>
-            <p class="text-xs text-emerald-700 mt-1">There are no open or in-progress tech issues right now.</p>
-          </div>
-        <?php else: ?>
-          <div class="space-y-3 max-h-[680px] overflow-y-auto pr-1">
-            <?php foreach ($activeIssues as $issue):
-              $status = $issue['issue_status'];
-              $severity = $issue['severity'];
-              $svcLabel = TechLogbookRepository::getServiceLabel($issue['service_key'], true);
-              $postLabel = TechLogbookRepository::getPostLabel($issue['service_key'], $issue['tech_post']);
-              $svcBadge = TechLogbookRepository::getServiceBadgeClasses($issue['service_key']);
-            ?>
-              <article class="rounded-xl border border-slate-200 p-4 bg-slate-50/40">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <?php if ($status === 'in_progress'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-blue-100 text-blue-800">
-                        In Progress
+        <div class="p-5 sm:p-6">
+          <!-- Panel 1: Active Issues -->
+          <div id="panelActiveIssues">
+            <p class="text-xs text-slate-500 mb-4">Check here before flagging something already reported.</p>
+
+            <?php if ($loadIssuesError): ?>
+              <div class="bg-red-50 text-red-800 text-xs p-3.5 rounded-xl border border-red-200">
+                Could not load current issues right now. You can still submit a new log entry.
+              </div>
+            <?php elseif (empty($activeIssues)): ?>
+              <div class="text-center py-10 px-4 bg-emerald-50/50 border border-emerald-100 rounded-xl">
+                <div class="text-3xl mb-2">✨</div>
+                <p class="text-sm font-bold text-emerald-900">All clear!</p>
+                <p class="text-xs text-emerald-700 mt-1">There are no open or in-progress tech issues right now.</p>
+              </div>
+            <?php else: ?>
+              <div class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
+                <?php foreach ($activeIssues as $issue):
+                  $status = $issue['issue_status'];
+                  $severity = $issue['severity'];
+                  $svcLabel = TechLogbookRepository::getServiceLabel($issue['service_key'], true);
+                  $postLabel = TechLogbookRepository::getPostLabel($issue['service_key'], $issue['tech_post']);
+                  $svcBadge = TechLogbookRepository::getServiceBadgeClasses($issue['service_key']);
+                ?>
+                  <article class="rounded-xl border border-slate-200 p-4 bg-slate-50/40">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <?php if ($status === 'in_progress'): ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-blue-100 text-blue-800">
+                            In Progress
+                          </span>
+                        <?php else: ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800">
+                            Open
+                          </span>
+                        <?php endif; ?>
+
+                        <?php if ($severity === 'urgent'): ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-red-100 text-red-800">
+                            Urgent
+                          </span>
+                        <?php endif; ?>
+                      </div>
+
+                      <span class="text-[11px] font-mono text-slate-400">
+                        <?= htmlspecialchars(date('M j, Y', strtotime($issue['service_date']))); ?>
                       </span>
-                    <?php else: ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800">
-                        Open
+                    </div>
+
+                    <h3 class="text-sm font-bold text-slate-900 leading-snug">
+                      <?= htmlspecialchars($issue['issue_summary'] ?: 'Reported Tech Issue'); ?>
+                    </h3>
+
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border <?= $svcBadge; ?>">
+                        <?= htmlspecialchars($svcLabel); ?>
                       </span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-700">
+                        <?= htmlspecialchars($postLabel); ?>
+                      </span>
+                    </div>
+
+                    <p class="text-xs text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line"><?= htmlspecialchars($issue['notes']); ?></p>
+
+                    <?php if (!empty($issue['public_admin_notes'])): ?>
+                      <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
+                        <span class="font-bold">Tech Director Note:</span>
+                        <?= nl2br(htmlspecialchars($issue['public_admin_notes'])); ?>
+                      </div>
                     <?php endif; ?>
 
-                    <?php if ($severity === 'urgent'): ?>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-red-100 text-red-800">
-                        Urgent
-                      </span>
-                    <?php endif; ?>
-                  </div>
-
-                  <span class="text-[11px] font-mono text-slate-400">
-                    <?= htmlspecialchars(date('M j, Y', strtotime($issue['service_date']))); ?>
-                  </span>
-                </div>
-
-                <h3 class="text-sm font-bold text-slate-900 leading-snug">
-                  <?= htmlspecialchars($issue['issue_summary'] ?: 'Reported Tech Issue'); ?>
-                </h3>
-
-                <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border <?= $svcBadge; ?>">
-                    <?= htmlspecialchars($svcLabel); ?>
-                  </span>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-700">
-                    <?= htmlspecialchars($postLabel); ?>
-                  </span>
-                </div>
-
-                <p class="text-xs text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line"><?= htmlspecialchars($issue['notes']); ?></p>
-
-                <?php if (!empty($issue['public_admin_notes'])): ?>
-                  <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                    <span class="font-bold">Tech Director Note:</span>
-                    <?= nl2br(htmlspecialchars($issue['public_admin_notes'])); ?>
-                  </div>
-                <?php endif; ?>
-
-                <div class="mt-2.5 text-[11px] text-slate-400">
-                  Logged by <span class="font-semibold text-slate-600"><?= htmlspecialchars($issue['volunteer_name']); ?></span>
-                </div>
-              </article>
-            <?php endforeach; ?>
+                    <div class="mt-2.5 text-[11px] text-slate-400">
+                      Logged by <span class="font-semibold text-slate-600"><?= htmlspecialchars($issue['volunteer_name']); ?></span>
+                    </div>
+                  </article>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
           </div>
-        <?php endif; ?>
+
+          <!-- Panel 2: Most Recent 25 Entries -->
+          <div id="panelRecentEntries" class="hidden">
+            <p class="text-xs text-slate-500 mb-4">Showing the 25 most recent notes from the tech team.</p>
+
+            <?php if ($loadRecentError): ?>
+              <div class="bg-red-50 text-red-800 text-xs p-3.5 rounded-xl border border-red-200">
+                Could not load recent logbook entries right now.
+              </div>
+            <?php elseif (empty($recentLogs)): ?>
+              <div class="text-center py-10 px-4 bg-slate-50 border border-slate-200 rounded-xl">
+                <p class="text-sm font-bold text-slate-700">No entries yet</p>
+                <p class="text-xs text-slate-500 mt-1">Submitted notes will appear here.</p>
+              </div>
+            <?php else: ?>
+              <div class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
+                <?php foreach ($recentLogs as $entry):
+                  $svcLabel = TechLogbookRepository::getServiceLabel($entry['service_key'], true);
+                  $postLabel = TechLogbookRepository::getPostLabel($entry['service_key'], $entry['tech_post']);
+                  $svcBadge = TechLogbookRepository::getServiceBadgeClasses($entry['service_key']);
+                ?>
+                  <article class="rounded-xl border border-slate-200 p-4 bg-slate-50/40">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <?php if ($entry['outcome'] === 'good'): ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                            👍 Went Well
+                          </span>
+                        <?php else: ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                            ⚠️ Had Issues
+                          </span>
+                        <?php endif; ?>
+
+                        <?php if (!empty($entry['is_issue'])):
+                          $st = $entry['issue_status'] ?? 'open';
+                          $stBadge = match ($st) {
+                            'in_progress' => 'bg-blue-100 text-blue-800',
+                            'resolved' => 'bg-emerald-100 text-emerald-800',
+                            'dismissed' => 'bg-slate-200 text-slate-600',
+                            default => 'bg-amber-100 text-amber-800',
+                          };
+                          $stText = match ($st) {
+                            'in_progress' => 'In Progress',
+                            'resolved' => 'Resolved',
+                            'dismissed' => 'Dismissed',
+                            default => 'Open',
+                          };
+                        ?>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide <?= $stBadge; ?>">
+                            <?= $stText; ?>
+                          </span>
+                        <?php endif; ?>
+                      </div>
+
+                      <span class="text-[11px] font-mono text-slate-400">
+                        <?= htmlspecialchars(date('M j, Y', strtotime($entry['service_date']))); ?>
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border <?= $svcBadge; ?>">
+                        <?= htmlspecialchars($svcLabel); ?>
+                      </span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-700">
+                        <?= htmlspecialchars($postLabel); ?>
+                      </span>
+                    </div>
+
+                    <p class="text-xs text-slate-700 mt-2.5 leading-relaxed whitespace-pre-line"><?= htmlspecialchars($entry['notes']); ?></p>
+
+                    <?php if (!empty($entry['public_admin_notes'])): ?>
+                      <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
+                        <span class="font-bold">Tech Director Note:</span>
+                        <?= nl2br(htmlspecialchars($entry['public_admin_notes'])); ?>
+                      </div>
+                    <?php endif; ?>
+
+                    <div class="mt-2.5 text-[11px] text-slate-400">
+                      Logged by <span class="font-semibold text-slate-600"><?= htmlspecialchars($entry['volunteer_name']); ?></span>
+                    </div>
+                  </article>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-400">Looking for older notes?</span>
+            <a href="/logbook/history.php" class="font-semibold text-blue-600 hover:text-blue-800 transition">
+              View Full Logbook History &rarr;
+            </a>
+          </div>
+        </div>
       </aside>
 
     </div>
@@ -539,6 +661,32 @@ foreach ($services as $key => $svc) {
     });
 
     syncIssueUi();
+
+    function switchAsideTab(which) {
+      const isIssues = (which === 'issues');
+      const tabIssues = document.getElementById('tabActiveIssues');
+      const tabRecent = document.getElementById('tabRecentEntries');
+      const panelIssues = document.getElementById('panelActiveIssues');
+      const panelRecent = document.getElementById('panelRecentEntries');
+
+      panelIssues.classList.toggle('hidden', !isIssues);
+      panelRecent.classList.toggle('hidden', isIssues);
+
+      tabIssues.setAttribute('aria-selected', isIssues ? 'true' : 'false');
+      tabRecent.setAttribute('aria-selected', isIssues ? 'false' : 'true');
+
+      if (isIssues) {
+        tabIssues.classList.add('border-blue-600', 'text-blue-700');
+        tabIssues.classList.remove('border-transparent', 'text-slate-500');
+        tabRecent.classList.remove('border-blue-600', 'text-blue-700');
+        tabRecent.classList.add('border-transparent', 'text-slate-500');
+      } else {
+        tabRecent.classList.add('border-blue-600', 'text-blue-700');
+        tabRecent.classList.remove('border-transparent', 'text-slate-500');
+        tabIssues.classList.remove('border-blue-600', 'text-blue-700');
+        tabIssues.classList.add('border-transparent', 'text-slate-500');
+      }
+    }
   </script>
 
 </body>
