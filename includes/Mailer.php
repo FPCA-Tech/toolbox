@@ -71,7 +71,8 @@ class Mailer
     );
 
     $htmlBody = self::buildIssueHtmlEmail($log, $serviceLabel, $postLabel, $dateFormatted, $outcomeLabel, $trackerUrl);
-    return self::send($recipients, $subject, $htmlBody);
+    $textBody = self::buildIssueTextEmail($log, $serviceLabel, $postLabel, $dateFormatted, $outcomeLabel, $trackerUrl);
+    return self::send($recipients, $subject, $htmlBody, $textBody);
   }
 
   /**
@@ -105,7 +106,46 @@ class Mailer
 </html>
 HTML;
 
-    return self::send($recipients, $subject, $htmlBody);
+    $textBody = "FPCA Tech Logbook — Test Notification\n\n"
+      . "Your issue alert email configuration is working properly.\n"
+      . "Sent at: {$timestamp}\n\n"
+      . "Open Issue Tracker: {$trackerUrl}\n";
+
+    return self::send($recipients, $subject, $htmlBody, $textBody);
+  }
+
+  private static function buildIssueTextEmail(
+    array $log,
+    string $serviceLabel,
+    string $postLabel,
+    string $dateFormatted,
+    string $outcomeLabel,
+    string $trackerUrl
+  ): string {
+    $severity = strtoupper((string) ($log['severity'] ?? 'normal'));
+    $summary = (string) ($log['issue_summary'] ?? 'Flagged Issue');
+    $volunteer = (string) ($log['volunteer_name'] ?? 'Volunteer');
+    $notes = (string) ($log['notes'] ?? '');
+    $issueId = (int) ($log['id'] ?? 0);
+
+    return <<<TEXT
+FPCA Tech Team Logbook — New Tech Issue Flagged (#{$issueId})
+
+Severity: {$severity}
+Summary: {$summary}
+
+Location: {$serviceLabel}
+Date: {$dateFormatted}
+Area: {$postLabel}
+Reported By: {$volunteer}
+Outcome: {$outcomeLabel}
+
+Volunteer Notes:
+{$notes}
+
+Manage Issue in Toolbox:
+{$trackerUrl}
+TEXT;
   }
 
   private static function buildIssueHtmlEmail(
@@ -185,20 +225,21 @@ HTML;
 HTML;
   }
 
-  public static function send(array $recipients, string $subject, string $htmlBody): array
+  public static function send(array $recipients, string $subject, string $htmlBody, ?string $textBody = null): array
   {
     $cleanSubject = self::sanitizeHeader($subject);
     $fromEmail = defined('MAIL_FROM') && filter_var(MAIL_FROM, FILTER_VALIDATE_EMAIL)
       ? MAIL_FROM
       : $recipients[0];
     $fromName = self::sanitizeHeader(defined('MAIL_FROM_NAME') && MAIL_FROM_NAME !== '' ? MAIL_FROM_NAME : 'FPCA Tech Toolbox');
+    $plainText = $textBody !== null ? $textBody : self::htmlToPlainText($htmlBody);
 
     $smtpHost = defined('SMTP_HOST') ? SMTP_HOST : '';
     if ($smtpHost !== '') {
-      return self::sendViaSmtp($recipients, $fromEmail, $fromName, $cleanSubject, $htmlBody);
+      return self::sendViaSmtp($recipients, $fromEmail, $fromName, $cleanSubject, $htmlBody, $plainText);
     }
 
-    return self::sendViaPhpMail($recipients, $fromEmail, $fromName, $cleanSubject, $htmlBody);
+    return self::sendViaPhpMail($recipients, $fromEmail, $fromName, $cleanSubject, $htmlBody, $plainText);
   }
 
   private static function sendViaPhpMail(
@@ -206,18 +247,24 @@ HTML;
     string $fromEmail,
     string $fromName,
     string $subject,
-    string $htmlBody
+    string $htmlBody,
+    string $textBody
   ): array {
     $to = implode(', ', $recipients);
+    $boundary = '=_Part_' . bin2hex(random_bytes(12));
     $headers = [
       'MIME-Version: 1.0',
-      'Content-Type: text/html; charset=UTF-8',
       'From: ' . self::formatAddress($fromEmail, $fromName),
-      'Reply-To: ' . $fromEmail,
+      'Reply-To: ' . self::sanitizeHeader($fromEmail),
+      'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
       'X-Mailer: FPCA-Tech-Toolbox',
     ];
 
-    $ok = @mail($to, self::encodeHeader($subject), $htmlBody, implode("\r\n", $headers));
+    $body = self::buildMultipartBody($htmlBody, $textBody, $boundary);
+    $extraParams = filter_var($fromEmail, FILTER_VALIDATE_EMAIL) ? '-f' . $fromEmail : '';
+    $ok = $extraParams !== ''
+      ? @mail($to, self::encodeHeader($subject), $body, implode("\r\n", $headers), $extraParams)
+      : @mail($to, self::encodeHeader($subject), $body, implode("\r\n", $headers));
     if (!$ok) {
       $lastErr = error_get_last()['message'] ?? 'PHP mail() returned false';
       error_log('TechLogbook Mailer (mail) failed: ' . $lastErr);
@@ -231,7 +278,8 @@ HTML;
     string $fromEmail,
     string $fromName,
     string $subject,
-    string $htmlBody
+    string $htmlBody,
+    string $textBody
   ): array {
     $host = SMTP_HOST;
     $port = defined('SMTP_PORT') && SMTP_PORT > 0 ? SMTP_PORT : 587;
@@ -285,7 +333,7 @@ HTML;
 
       self::smtpCommand($socket, 'DATA', [354]);
 
-      $rawMessage = self::buildSmtpPayload($recipients, $fromEmail, $fromName, $subject, $htmlBody);
+      $rawMessage = self::buildSmtpPayload($recipients, $fromEmail, $fromName, $subject, $htmlBody, $textBody);
       // Dot-stuff lines starting with '.' per RFC 5321
       $rawMessage = preg_replace('/^\./m', '..', $rawMessage);
       fwrite($socket, $rawMessage . "\r\n.\r\n");
@@ -306,25 +354,60 @@ HTML;
     string $fromEmail,
     string $fromName,
     string $subject,
-    string $htmlBody
+    string $htmlBody,
+    ?string $textBody = null
   ): string {
     $toHeader = implode(', ', $recipients);
     $dateHeader = date('r');
-    $messageId = sprintf('<%s.%s@%s>', bin2hex(random_bytes(8)), time(), explode('@', $fromEmail)[1] ?? 'localhost');
+    $cleanFromEmail = self::sanitizeHeader($fromEmail);
+    $messageId = sprintf('<%s.%s@%s>', bin2hex(random_bytes(8)), time(), explode('@', $cleanFromEmail)[1] ?? 'localhost');
+    $boundary = '=_Part_' . bin2hex(random_bytes(12));
+    $plainText = $textBody !== null ? $textBody : self::htmlToPlainText($htmlBody);
 
     $headers = [
       'Date: ' . $dateHeader,
-      'From: ' . self::formatAddress(self::sanitizeHeader($fromEmail), self::sanitizeHeader($fromName)),
+      'From: ' . self::formatAddress($cleanFromEmail, self::sanitizeHeader($fromName)),
+      'Reply-To: ' . $cleanFromEmail,
       'To: ' . self::sanitizeHeader($toHeader),
       'Subject: ' . self::encodeHeader(self::sanitizeHeader($subject)),
       'Message-ID: ' . $messageId,
       'MIME-Version: 1.0',
-      'Content-Type: text/html; charset=UTF-8',
-      'Content-Transfer-Encoding: base64',
+      'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
     ];
 
-    $encodedBody = rtrim(chunk_split(base64_encode($htmlBody), 76, "\r\n"));
-    return implode("\r\n", $headers) . "\r\n\r\n" . $encodedBody;
+    return implode("\r\n", $headers) . "\r\n\r\n" . self::buildMultipartBody($htmlBody, $plainText, $boundary);
+  }
+
+  private static function buildMultipartBody(string $htmlBody, string $textBody, string $boundary): string
+  {
+    $encodedText = rtrim(chunk_split(base64_encode($textBody), 76, "\r\n"));
+    $encodedHtml = rtrim(chunk_split(base64_encode($htmlBody), 76, "\r\n"));
+
+    $parts = [
+      "--{$boundary}",
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      $encodedText,
+      "--{$boundary}",
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      $encodedHtml,
+      "--{$boundary}--",
+    ];
+
+    return implode("\r\n", $parts);
+  }
+
+  private static function htmlToPlainText(string $html): string
+  {
+    $text = preg_replace('/<(br|\/p|\/div|\/tr|\/h[1-6]|\/li)\b[^>]*>/i', "\n", $html) ?? $html;
+    $text = strip_tags($text);
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace("/[ \t]+\n/", "\n", $text) ?? $text;
+    $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+    return trim($text);
   }
 
   private static function smtpCommand($socket, string $command, array $expectedCodes): string
