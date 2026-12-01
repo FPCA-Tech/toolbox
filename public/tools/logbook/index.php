@@ -489,7 +489,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             <thead class="bg-slate-50 text-slate-400 font-bold text-[10px] uppercase tracking-widest">
               <tr>
                 <th class="px-4 py-3">Date / Location</th>
-                <th class="px-4 py-3">Role / Volunteer</th>
+                <th class="px-4 py-3">Role / Logged by</th>
                 <th class="px-4 py-3">Outcome</th>
                 <th class="px-4 py-3">Notes</th>
                 <th class="px-4 py-3 text-right">Actions</th>
