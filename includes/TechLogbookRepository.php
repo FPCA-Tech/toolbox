@@ -88,6 +88,13 @@ class TechLogbookRepository
     ],
   ];
 
+  private const PUBLIC_COLUMNS = "
+    id, service_key, service_date, tech_post, volunteer_name,
+    outcome, notes, is_issue, issue_summary, severity, issue_status,
+    CASE WHEN show_admin_notes_public = 1 THEN admin_notes ELSE NULL END AS public_admin_notes,
+    resolved_at, created_at, updated_at
+  ";
+
   private static bool $schemaEnsured = false;
 
   public static function getServices(): array
@@ -375,6 +382,23 @@ class TechLogbookRepository
   }
 
   /**
+   * Finds a single logbook entry with only publicly safe columns.
+   */
+  public static function findPublicById(PDO $pdo, int $id): ?array
+  {
+    if ($id <= 0) {
+      return null;
+    }
+
+    return self::withSchemaRetry($pdo, static function () use ($pdo, $id): ?array {
+      $stmt = $pdo->prepare('SELECT ' . self::PUBLIC_COLUMNS . ' FROM tech_logs WHERE id = ?');
+      $stmt->execute([$id]);
+      $row = $stmt->fetch();
+      return $row ?: null;
+    });
+  }
+
+  /**
    * Publicly visible active issues (open + in_progress) so volunteers see known issues.
    */
   public static function getPublicActiveIssues(PDO $pdo, int $limit = 25): array
@@ -382,11 +406,8 @@ class TechLogbookRepository
     $limit = max(1, min(100, $limit));
 
     return self::withSchemaRetry($pdo, static function () use ($pdo, $limit): array {
-      $stmt = $pdo->prepare("
-        SELECT id, service_key, service_date, tech_post, volunteer_name,
-               issue_summary, notes, severity, issue_status,
-               CASE WHEN show_admin_notes_public = 1 THEN admin_notes ELSE NULL END AS public_admin_notes,
-               created_at, updated_at
+      $stmt = $pdo->prepare('
+        SELECT ' . self::PUBLIC_COLUMNS . "
         FROM tech_logs
         WHERE is_issue = 1
           AND issue_status IN ('open', 'in_progress')
@@ -448,11 +469,8 @@ class TechLogbookRepository
     [$whereSql, $params] = self::buildFilterClauses($filters, false);
 
     return self::withSchemaRetry($pdo, static function () use ($pdo, $whereSql, $params, $limit, $offset): array {
-      $stmt = $pdo->prepare("
-        SELECT id, service_key, service_date, tech_post, volunteer_name,
-               outcome, notes, is_issue, issue_summary, severity, issue_status,
-               CASE WHEN show_admin_notes_public = 1 THEN admin_notes ELSE NULL END AS public_admin_notes,
-               resolved_at, created_at
+      $stmt = $pdo->prepare('
+        SELECT ' . self::PUBLIC_COLUMNS . "
         FROM tech_logs
         {$whereSql}
         ORDER BY service_date DESC, created_at DESC

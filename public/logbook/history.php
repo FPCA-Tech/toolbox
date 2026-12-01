@@ -193,6 +193,12 @@ require __DIR__ . '/../../templates/logbook/header.php';
                   <?= nl2br(e($entry['public_admin_notes'])); ?>
                 </div>
               <?php endif; ?>
+
+              <div class="mt-3 flex justify-end">
+                <a href="/logbook/view.php?id=<?= (int) $entry['id']; ?>&amp;from=history" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition">
+                  View Entry &rarr;
+                </a>
+              </div>
             </article>
           <?php endforeach; ?>
         </div>
