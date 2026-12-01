@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Clean and format phone numbers to strict E.164 standard (+1XXXXXXXXXX)
+ * Clean and format US phone numbers to strict E.164 standard (+1XXXXXXXXXX).
  */
 function sanitizeE164(string $rawPhone): string
 {
-  $clean = preg_replace('/[^0-9]/', '', $rawPhone);
+  $clean = preg_replace('/[^0-9]/', '', $rawPhone) ?? '';
 
   if (strlen($clean) === 10) {
     return '+1' . $clean;
@@ -20,44 +20,52 @@ function sanitizeE164(string $rawPhone): string
 }
 
 // --- CSV Processing & Download Logic ---
-// This checks if a file was uploaded to this exact script, regardless of its filename
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['realm_csv'])) {
-  $fileTmpPath = $_FILES['realm_csv']['tmp_name'];
+if (
+  $_SERVER['REQUEST_METHOD'] === 'POST'
+  && isset($_FILES['realm_csv'])
+  && ($_FILES['realm_csv']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+) {
+  $fileTmpPath = (string) $_FILES['realm_csv']['tmp_name'];
 
   if (($handle = fopen($fileTmpPath, 'r')) !== false) {
+    $headers = fgetcsv($handle, 0, ',', '"', '');
 
-    // Setup headers for immediate file download using the uploaded file's original name
-    $outputFilename = 'sanitized_' . time() . '_' . $_FILES['realm_csv']['name'];
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . $outputFilename . '"');
+    if (is_array($headers) && $headers !== []) {
+      // Strip UTF-8 BOM if present on the first header cell
+      $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $headers[0]) ?? (string) $headers[0];
 
-    $outputStream = fopen('php://output', 'w');
+      $safeOriginal = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename((string) ($_FILES['realm_csv']['name'] ?? 'export.csv'))) ?: 'export.csv';
+      $outputFilename = 'sanitized_' . time() . '_' . $safeOriginal;
 
-    $headers = fgetcsv($handle, 1000, ',');
-    fputcsv($outputStream, $headers);
+      header('Content-Type: text/csv; charset=utf-8');
+      header('Content-Disposition: attachment; filename="' . $outputFilename . '"');
 
-    $normalizedHeaders = array_map('strtolower', $headers);
+      $outputStream = fopen('php://output', 'w');
+      fputcsv($outputStream, $headers, ',', '"', '');
 
-    // Dynamically map the mobile/phone column
-    $phoneColumnIndex = false;
-    foreach (['mobile number', 'primary phone', 'phone', 'phone number', 'cell phone'] as $possibleHeader) {
-      $index = array_search($possibleHeader, $normalizedHeaders, true);
-      if ($index !== false) {
-        $phoneColumnIndex = $index;
-        break;
+      $normalizedHeaders = array_map(static fn($h): string => strtolower(trim((string) $h)), $headers);
+      $phoneColumnIndex = false;
+      foreach (['mobile number', 'primary phone', 'phone', 'phone number', 'cell phone'] as $candidate) {
+        $index = array_search($candidate, $normalizedHeaders, true);
+        if ($index !== false) {
+          $phoneColumnIndex = $index;
+          break;
+        }
       }
-    }
 
-    while (($row = fgetcsv($handle, 1000, ',')) !== false) {
-      if ($phoneColumnIndex !== false && isset($row[$phoneColumnIndex])) {
-        $row[$phoneColumnIndex] = sanitizeE164($row[$phoneColumnIndex]);
+      while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+        if ($phoneColumnIndex !== false && isset($row[$phoneColumnIndex])) {
+          $row[$phoneColumnIndex] = sanitizeE164((string) $row[$phoneColumnIndex]);
+        }
+        fputcsv($outputStream, $row, ',', '"', '');
       }
-      fputcsv($outputStream, $row);
+
+      fclose($handle);
+      fclose($outputStream);
+      exit;
     }
 
     fclose($handle);
-    fclose($outputStream);
-    exit;
   }
 }
 ?>
@@ -132,10 +140,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['realm_csv'])) {
     <h2>Phone Sanitizer Utility</h2>
     <p>Upload your 4-column CSV file. The script will automatically locate the mobile number column, format it to E.164, and download the cleaned file.</p>
 
-    <!-- Setting action="" means it always posts to itself, no matter what you name this PHP file -->
     <form action="" method="POST" enctype="multipart/form-data">
       <input type="file" name="realm_csv" id="realm_csv" accept=".csv" required>
-      <button type="submit">Sanitize & Download CSV</button>
+      <button type="submit">Sanitize &amp; Download CSV</button>
     </form>
 
     <div class="note">

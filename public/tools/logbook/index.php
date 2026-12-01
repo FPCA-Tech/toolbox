@@ -7,104 +7,91 @@ require_once __DIR__ . '/../../../config/bootstrap.php';
 require_once __DIR__ . '/../../../includes/TechLogbookRepository.php';
 require_once __DIR__ . '/../../../includes/Mailer.php';
 
-$db = Database::getConnection();
 $services = TechLogbookRepository::getServices();
 $allPosts = TechLogbookRepository::getAllPosts();
 $severities = TechLogbookRepository::getSeverities();
 $issueStatuses = TechLogbookRepository::getIssueStatuses();
 
-if (empty($_SESSION['admin_logbook_csrf'])) {
-  $_SESSION['admin_logbook_csrf'] = bin2hex(random_bytes(24));
-}
-$csrfToken = $_SESSION['admin_logbook_csrf'];
-
 // Preserve current tab & filter query params on POST redirects
 $tab = ($_GET['tab'] ?? 'issues') === 'logs' ? 'logs' : 'issues';
-$filterStatus = $_GET['status'] ?? 'active';
-$filterService = $_GET['service'] ?? '';
-$filterPost = $_GET['post'] ?? '';
-$filterOutcome = $_GET['outcome'] ?? '';
+$filterStatus = (string) ($_GET['status'] ?? 'active');
+$filterService = (string) ($_GET['service'] ?? '');
+$filterPost = (string) ($_GET['post'] ?? '');
+$filterOutcome = (string) ($_GET['outcome'] ?? '');
 $filterSearch = trim((string) ($_GET['q'] ?? ''));
 $highlightId = isset($_GET['highlight']) ? (int) $_GET['highlight'] : 0;
 
-$buildRedirectUrl = static function (array $extra = []) use ($tab, $filterStatus, $filterService, $filterPost, $filterOutcome, $filterSearch): string {
-  $params = array_filter([
-    'tab' => $tab,
-    'status' => $tab === 'issues' ? $filterStatus : null,
-    'service' => $filterService !== '' ? $filterService : null,
-    'post' => $filterPost !== '' ? $filterPost : null,
-    'outcome' => $tab === 'logs' && $filterOutcome !== '' ? $filterOutcome : null,
-    'q' => $filterSearch !== '' ? $filterSearch : null,
-  ], static fn($v) => $v !== null && $v !== '');
-  $params = array_merge($params, $extra);
-  return './index.php' . (!empty($params) ? '?' . http_build_query($params) : '');
-};
+$baseFilterParams = [
+  'tab' => $tab,
+  'status' => $tab === 'issues' ? $filterStatus : null,
+  'service' => $filterService,
+  'post' => $filterPost,
+  'outcome' => $tab === 'logs' ? $filterOutcome : null,
+  'q' => $filterSearch,
+];
+
+$buildRedirectUrl = static fn(array $extra = []): string => buildUrl('./index.php', array_merge($baseFilterParams, $extra));
 
 $flashError = '';
-$flashSuccess = '';
+$flashMessages = [
+  'updated' => 'Issue updated successfully.',
+  'promoted' => 'Log entry flagged as an open issue.',
+  'deleted' => 'Entry deleted.',
+  'test_sent' => 'Test notification email sent!',
+];
+$flashSuccess = $flashMessages[$_GET['msg'] ?? ''] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $submittedCsrf = (string) ($_POST['csrf_token'] ?? '');
-  if (!hash_equals($csrfToken, $submittedCsrf)) {
+  if (!verifyCsrf('admin_logbook', $_POST['csrf_token'] ?? null)) {
     $flashError = 'Security token expired. Please refresh and try again.';
   } else {
-    $action = $_POST['action'] ?? '';
+    $action = (string) ($_POST['action'] ?? '');
+    $id = (int) ($_POST['id'] ?? 0);
     $adminUserId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
 
     try {
-      if ($action === 'update_issue') {
-        $id = (int) ($_POST['id'] ?? 0);
-        if ($id > 0) {
-          TechLogbookRepository::updateIssue($db, $id, [
-            'issue_status' => $_POST['issue_status'] ?? 'open',
-            'severity' => $_POST['severity'] ?? 'normal',
-            'issue_summary' => $_POST['issue_summary'] ?? '',
-            'admin_notes' => $_POST['admin_notes'] ?? '',
-            'show_admin_notes_public' => !empty($_POST['show_admin_notes_public']),
-          ], $adminUserId);
-          header('Location: ' . $buildRedirectUrl(['msg' => 'updated', 'highlight' => $id]));
-          exit;
-        }
-      } elseif ($action === 'quick_status') {
-        $id = (int) ($_POST['id'] ?? 0);
-        $newStatus = (string) ($_POST['new_status'] ?? '');
-        $existing = $id > 0 ? TechLogbookRepository::findById($db, $id) : null;
-        if ($existing && array_key_exists($newStatus, $issueStatuses)) {
-          TechLogbookRepository::updateIssue($db, $id, [
-            'issue_status' => $newStatus,
-            'severity' => $existing['severity'] ?? 'normal',
-            'issue_summary' => $existing['issue_summary'] ?? '',
-            'admin_notes' => $existing['admin_notes'] ?? '',
-            'show_admin_notes_public' => !empty($existing['show_admin_notes_public']),
-          ], $adminUserId);
-          header('Location: ' . $buildRedirectUrl(['msg' => 'updated', 'highlight' => $id]));
-          exit;
-        }
-      } elseif ($action === 'promote_to_issue') {
-        $id = (int) ($_POST['id'] ?? 0);
-        if ($id > 0) {
-          TechLogbookRepository::promoteToIssue($db, $id, 'normal');
-          header('Location: ./index.php?tab=issues&status=active&msg=promoted&highlight=' . $id);
-          exit;
-        }
-      } elseif ($action === 'delete_log') {
-        $id = (int) ($_POST['id'] ?? 0);
-        if ($id > 0) {
-          TechLogbookRepository::deleteLog($db, $id);
-          header('Location: ' . $buildRedirectUrl(['msg' => 'deleted']));
-          exit;
-        }
-      } elseif ($action === 'test_email') {
-        $baseUrl = defined('APP_URL') && APP_URL !== ''
-          ? APP_URL
-          : (((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http')
-            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
-        $res = Mailer::sendTestEmail($baseUrl . '/tools/logbook/');
-        if ($res['sent']) {
-          header('Location: ' . $buildRedirectUrl(['msg' => 'test_sent']));
-          exit;
-        }
-        $flashError = 'Test email failed: ' . ($res['error'] ?? 'Unknown error');
+      switch ($action) {
+        case 'update_issue':
+          if ($id > 0) {
+            TechLogbookRepository::updateIssue($pdo, $id, [
+              'issue_status' => $_POST['issue_status'] ?? 'open',
+              'severity' => $_POST['severity'] ?? 'normal',
+              'issue_summary' => $_POST['issue_summary'] ?? '',
+              'admin_notes' => $_POST['admin_notes'] ?? '',
+              'show_admin_notes_public' => !empty($_POST['show_admin_notes_public']),
+            ], $adminUserId);
+            redirect($buildRedirectUrl(['msg' => 'updated', 'highlight' => $id]));
+          }
+          break;
+
+        case 'quick_status':
+          $newStatus = (string) ($_POST['new_status'] ?? '');
+          if ($id > 0 && TechLogbookRepository::updateIssueStatus($pdo, $id, $newStatus, $adminUserId)) {
+            redirect($buildRedirectUrl(['msg' => 'updated', 'highlight' => $id]));
+          }
+          break;
+
+        case 'promote_to_issue':
+          if ($id > 0) {
+            TechLogbookRepository::promoteToIssue($pdo, $id, 'normal');
+            redirect('./index.php?tab=issues&status=active&msg=promoted&highlight=' . $id);
+          }
+          break;
+
+        case 'delete_log':
+          if ($id > 0) {
+            TechLogbookRepository::deleteLog($pdo, $id);
+            redirect($buildRedirectUrl(['msg' => 'deleted']));
+          }
+          break;
+
+        case 'test_email':
+          $res = Mailer::sendTestEmail(getAppUrl('/tools/logbook/'));
+          if ($res['sent']) {
+            redirect($buildRedirectUrl(['msg' => 'test_sent']));
+          }
+          $flashError = 'Test email failed: ' . ($res['error'] ?? 'Unknown error');
+          break;
       }
     } catch (Throwable $e) {
       error_log('Admin Logbook Action Error: ' . $e->getMessage());
@@ -112,12 +99,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
 }
-
-$msgKey = $_GET['msg'] ?? '';
-if ($msgKey === 'updated') $flashSuccess = 'Issue updated successfully.';
-if ($msgKey === 'promoted') $flashSuccess = 'Log entry flagged as an open issue.';
-if ($msgKey === 'deleted') $flashSuccess = 'Entry deleted.';
-if ($msgKey === 'test_sent') $flashSuccess = 'Test notification email sent!';
 
 $stats = [
   'open_count' => 0,
@@ -132,8 +113,8 @@ $rows = [];
 $dbLoadError = '';
 
 try {
-  $stats = TechLogbookRepository::getAdminStats($db);
-  $rows = TechLogbookRepository::queryLogs($db, [
+  $stats = TechLogbookRepository::getAdminStats($pdo);
+  $rows = TechLogbookRepository::queryLogs($pdo, [
     'only_issues' => ($tab === 'issues'),
     'issue_status' => $filterStatus,
     'service_key' => $filterService,
@@ -146,10 +127,12 @@ try {
   $dbLoadError = 'Could not load tech logbook records: ' . $e->getMessage();
 }
 
-$publicLogbookUrl = (defined('APP_URL') && APP_URL !== ''
-  ? APP_URL
-  : (((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http')
-    . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'))) . '/logbook/';
+// Compute repeated view values once outside loops
+$actionUrl = e($buildRedirectUrl());
+$csrfInput = csrfField('admin_logbook');
+$publicLogbookUrl = getAppUrl('/logbook/');
+$mailerConfigured = Mailer::isConfigured();
+$activeTotal = $stats['open_count'] + $stats['in_progress_count'];
 
 require_once __DIR__ . '/../../../templates/dashboard/header.php';
 ?>
@@ -162,13 +145,13 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Public Volunteer Form:</span>
         <code id="publicUrlText" class="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200 font-mono">
-          <?= htmlspecialchars($publicLogbookUrl); ?>
+          <?= e($publicLogbookUrl); ?>
         </code>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span class="font-semibold text-slate-600">Issue Alerts:</span>
-        <span class="<?= Mailer::isConfigured() ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'; ?>">
-          <?= htmlspecialchars(Mailer::getTransportSummary()); ?>
+        <span class="<?= $mailerConfigured ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'; ?>">
+          <?= e(Mailer::getTransportSummary()); ?>
         </span>
       </div>
     </div>
@@ -183,9 +166,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         <span>Open Public Logbook</span>
         <span>&nearr;</span>
       </a>
-      <?php if (Mailer::isConfigured()): ?>
-        <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>" class="inline">
-          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+      <?php if ($mailerConfigured): ?>
+        <form method="POST" action="<?= $actionUrl; ?>" class="inline">
+          <?= $csrfInput; ?>
           <input type="hidden" name="action" value="test_email">
           <button type="submit"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition cursor-pointer">
@@ -198,14 +181,14 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
 
   <?php if ($flashSuccess !== ''): ?>
     <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-900 p-4 rounded-r-xl shadow-sm flex items-center justify-between text-sm">
-      <span><?= htmlspecialchars($flashSuccess); ?></span>
-      <a href="<?= htmlspecialchars($buildRedirectUrl()); ?>" class="font-bold text-emerald-700 hover:text-emerald-900 px-2">&times;</a>
+      <span><?= e($flashSuccess); ?></span>
+      <a href="<?= $actionUrl; ?>" class="font-bold text-emerald-700 hover:text-emerald-900 px-2">&times;</a>
     </div>
   <?php endif; ?>
 
   <?php if ($flashError !== '' || $dbLoadError !== ''): ?>
     <div class="bg-red-50 border-l-4 border-red-500 text-red-900 p-4 rounded-r-xl shadow-sm text-sm">
-      <?= htmlspecialchars($flashError !== '' ? $flashError : $dbLoadError); ?>
+      <?= e($flashError !== '' ? $flashError : $dbLoadError); ?>
     </div>
   <?php endif; ?>
 
@@ -251,7 +234,6 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         <a href="?tab=issues&status=active"
           class="py-3.5 text-sm font-bold border-b-2 transition <?= $tab === 'issues' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'; ?>">
           Issue Tracker
-          <?php $activeTotal = $stats['open_count'] + $stats['in_progress_count']; ?>
           <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] <?= $activeTotal > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'; ?>">
             <?= $activeTotal; ?>
           </span>
@@ -267,7 +249,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
     </div>
 
     <form method="GET" action="./index.php" class="p-4 sm:p-5 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-white">
-      <input type="hidden" name="tab" value="<?= htmlspecialchars($tab); ?>">
+      <input type="hidden" name="tab" value="<?= e($tab); ?>">
 
       <?php if ($tab === 'issues'): ?>
         <div>
@@ -297,20 +279,20 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         <select name="service" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
           <option value="">All Locations</option>
           <?php foreach ($services as $sKey => $svc): ?>
-            <option value="<?= htmlspecialchars($sKey); ?>" <?= $filterService === $sKey ? 'selected' : ''; ?>>
-              <?= htmlspecialchars($svc['short_label']); ?>
+            <option value="<?= e($sKey); ?>" <?= $filterService === $sKey ? 'selected' : ''; ?>>
+              <?= e($svc['short_label']); ?>
             </option>
           <?php endforeach; ?>
         </select>
       </div>
 
       <div>
-        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Area</label>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Role</label>
         <select name="post" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
-          <option value="">All Areas</option>
+          <option value="">All Roles</option>
           <?php foreach ($allPosts as $pKey => $pLabel): ?>
-            <option value="<?= htmlspecialchars($pKey); ?>" <?= $filterPost === $pKey ? 'selected' : ''; ?>>
-              <?= htmlspecialchars($pLabel); ?>
+            <option value="<?= e($pKey); ?>" <?= $filterPost === $pKey ? 'selected' : ''; ?>>
+              <?= e($pLabel); ?>
             </option>
           <?php endforeach; ?>
         </select>
@@ -318,7 +300,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
 
       <div>
         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Search</label>
-        <input type="text" name="q" value="<?= htmlspecialchars($filterSearch); ?>" placeholder="Name, note, keyword..."
+        <input type="text" name="q" value="<?= e($filterSearch); ?>" placeholder="Name, note, keyword..."
           class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
       </div>
 
@@ -326,7 +308,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer">
           Filter
         </button>
-        <a href="?tab=<?= htmlspecialchars($tab); ?>" class="px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+        <a href="?tab=<?= e($tab); ?>" class="px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
           Reset
         </a>
       </div>
@@ -334,7 +316,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
 
     <!-- Results -->
     <div class="p-4 sm:p-6">
-      <?php if (empty($rows)): ?>
+      <?php if ($rows === []): ?>
         <div class="text-center py-12 text-slate-500">
           <p class="text-sm font-semibold text-slate-700">No matching <?= $tab === 'issues' ? 'issues' : 'log entries'; ?> found.</p>
           <p class="text-xs text-slate-400 mt-1">Try adjusting your filters or check the other tab.</p>
@@ -346,67 +328,59 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             $status = $row['issue_status'] ?? 'open';
             $severity = $row['severity'] ?? 'normal';
             $isHighlighted = ($highlightId === $id);
-            $svcLabel = TechLogbookRepository::getServiceLabel($row['service_key']);
-            $postLabel = TechLogbookRepository::getPostLabel($row['service_key'], $row['tech_post']);
-            $svcBadge = TechLogbookRepository::getServiceBadgeClasses($row['service_key']);
-
-            $statusClasses = match ($status) {
-              'in_progress' => 'bg-blue-100 text-blue-800',
-              'resolved' => 'bg-emerald-100 text-emerald-800',
-              'dismissed' => 'bg-slate-200 text-slate-600',
-              default => 'bg-amber-100 text-amber-800',
-            };
-            $severityClasses = match ($severity) {
-              'urgent' => 'bg-red-100 text-red-800',
-              'low' => 'bg-slate-100 text-slate-600',
-              default => 'bg-orange-50 text-orange-700',
-            };
+            $outcomeMeta = TechLogbookRepository::getOutcomeMeta($row['outcome']);
           ?>
             <div class="rounded-xl border <?= $isHighlighted ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200'; ?> bg-white p-4 sm:p-5 shadow-sm">
               <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                 <div class="space-y-2 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-mono text-slate-400">#<?= $id; ?></span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= $statusClasses; ?>">
-                      <?= htmlspecialchars($issueStatuses[$status] ?? $status); ?>
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues" class="text-xs font-mono font-bold text-slate-400 hover:text-blue-600 transition">#<?= $id; ?></a>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getStatusBadgeClasses($status); ?>">
+                      <?= e(TechLogbookRepository::getStatusLabel($status)); ?>
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= $severityClasses; ?>">
-                      <?= htmlspecialchars($severities[$severity] ?? $severity); ?>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getSeverityBadgeClasses($severity); ?>">
+                      <?= e(TechLogbookRepository::getSeverityLabel($severity)); ?>
                     </span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border <?= $svcBadge; ?>">
-                      <?= htmlspecialchars($svcLabel); ?>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border <?= TechLogbookRepository::getServiceBadgeClasses($row['service_key']); ?>">
+                      <?= e(TechLogbookRepository::getServiceLabel($row['service_key'])); ?>
                     </span>
                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
-                      <?= htmlspecialchars($postLabel); ?>
+                      <?= e(TechLogbookRepository::getPostLabel($row['service_key'], $row['tech_post'])); ?>
                     </span>
                   </div>
 
                   <h3 class="text-base font-bold text-slate-900">
-                    <?= htmlspecialchars($row['issue_summary'] ?: 'Reported Issue'); ?>
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues" class="hover:text-blue-700 transition">
+                      <?= e($row['issue_summary'] ?: 'Reported Issue'); ?>
+                    </a>
                   </h3>
 
-                  <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100"><?= htmlspecialchars($row['notes']); ?></p>
+                  <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100"><?= e($row['notes']); ?></p>
 
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                    <span>Date: <strong class="text-slate-700"><?= htmlspecialchars(date('D, M j, Y', strtotime($row['service_date']))); ?></strong></span>
-                    <span>Reported by: <strong class="text-slate-700"><?= htmlspecialchars($row['volunteer_name']); ?></strong></span>
-                    <span>Outcome: <strong class="<?= $row['outcome'] === 'bad' ? 'text-rose-600' : 'text-emerald-600'; ?>"><?= $row['outcome'] === 'bad' ? 'Had Issues' : 'Went Well'; ?></strong></span>
+                    <span>Date: <strong class="text-slate-700"><?= e(date('D, M j, Y', strtotime($row['service_date']))); ?></strong></span>
+                    <span>Reported by: <strong class="text-slate-700"><?= e($row['volunteer_name']); ?></strong></span>
+                    <span>Outcome: <strong class="<?= $outcomeMeta['text_class']; ?>"><?= e($outcomeMeta['plain_label']); ?></strong></span>
                     <?php if (!empty($row['notified_at'])): ?>
-                      <span class="text-emerald-700">Alert emailed <?= htmlspecialchars(date('M j, g:i a', strtotime($row['notified_at']))); ?></span>
+                      <span class="text-emerald-700">Alert emailed <?= e(date('M j, g:i a', strtotime($row['notified_at']))); ?></span>
                     <?php elseif (!empty($row['notification_error'])): ?>
-                      <span class="text-rose-600" title="<?= htmlspecialchars($row['notification_error']); ?>">Email failed: <?= htmlspecialchars($row['notification_error']); ?></span>
+                      <span class="text-rose-600" title="<?= e($row['notification_error']); ?>">Email failed: <?= e($row['notification_error']); ?></span>
                     <?php endif; ?>
                     <?php if (!empty($row['resolved_at'])): ?>
-                      <span class="text-emerald-700">Closed <?= htmlspecialchars(date('M j, Y g:i a', strtotime($row['resolved_at']))); ?></span>
+                      <span class="text-emerald-700">Closed <?= e(date('M j, Y g:i a', strtotime($row['resolved_at']))); ?></span>
                     <?php endif; ?>
                   </div>
                 </div>
 
                 <!-- Quick Status Actions -->
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=issues"
+                    class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition">
+                    View
+                  </a>
                   <?php if ($status !== 'in_progress'): ?>
-                    <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                    <form method="POST" action="<?= $actionUrl; ?>">
+                      <?= $csrfInput; ?>
                       <input type="hidden" name="action" value="quick_status">
                       <input type="hidden" name="id" value="<?= $id; ?>">
                       <input type="hidden" name="new_status" value="in_progress">
@@ -417,8 +391,8 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   <?php endif; ?>
 
                   <?php if ($status !== 'resolved'): ?>
-                    <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                    <form method="POST" action="<?= $actionUrl; ?>">
+                      <?= $csrfInput; ?>
                       <input type="hidden" name="action" value="quick_status">
                       <input type="hidden" name="id" value="<?= $id; ?>">
                       <input type="hidden" name="new_status" value="resolved">
@@ -427,8 +401,8 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                       </button>
                     </form>
                   <?php else: ?>
-                    <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                    <form method="POST" action="<?= $actionUrl; ?>">
+                      <?= $csrfInput; ?>
                       <input type="hidden" name="action" value="quick_status">
                       <input type="hidden" name="id" value="<?= $id; ?>">
                       <input type="hidden" name="new_status" value="open">
@@ -446,8 +420,8 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   Edit Status, Priority &amp; Resolution Notes
                 </summary>
 
-                <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>" class="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
-                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                <form method="POST" action="<?= $actionUrl; ?>" class="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+                  <?= $csrfInput; ?>
                   <input type="hidden" name="action" value="update_issue">
                   <input type="hidden" name="id" value="<?= $id; ?>">
 
@@ -455,9 +429,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                     <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Status</label>
                     <select name="issue_status" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">
                       <?php foreach ($issueStatuses as $stKey => $stLabel): ?>
-                        <option value="<?= htmlspecialchars($stKey); ?>" <?= $status === $stKey ? 'selected' : ''; ?>>
-                          <?= htmlspecialchars($stLabel); ?>
-                        </option>
+                        <option value="<?= e($stKey); ?>" <?= $status === $stKey ? 'selected' : ''; ?>><?= e($stLabel); ?></option>
                       <?php endforeach; ?>
                     </select>
                   </div>
@@ -466,23 +438,21 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                     <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Priority</label>
                     <select name="severity" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">
                       <?php foreach ($severities as $svKey => $svLabel): ?>
-                        <option value="<?= htmlspecialchars($svKey); ?>" <?= $severity === $svKey ? 'selected' : ''; ?>>
-                          <?= htmlspecialchars($svLabel); ?>
-                        </option>
+                        <option value="<?= e($svKey); ?>" <?= $severity === $svKey ? 'selected' : ''; ?>><?= e($svLabel); ?></option>
                       <?php endforeach; ?>
                     </select>
                   </div>
 
                   <div class="md:col-span-2">
                     <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Issue Summary</label>
-                    <input type="text" name="issue_summary" maxlength="255" value="<?= htmlspecialchars((string) ($row['issue_summary'] ?? '')); ?>"
+                    <input type="text" name="issue_summary" maxlength="255" value="<?= e($row['issue_summary']); ?>"
                       class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">
                   </div>
 
                   <div class="md:col-span-4">
                     <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tech Director Notes / Resolution</label>
                     <textarea name="admin_notes" rows="2" placeholder="Troubleshooting steps, parts ordered, fix applied..."
-                      class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white"><?= htmlspecialchars((string) ($row['admin_notes'] ?? '')); ?></textarea>
+                      class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white"><?= e($row['admin_notes']); ?></textarea>
                   </div>
 
                   <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-3">
@@ -493,16 +463,14 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                       <span>Show this note to volunteers on the public logbook while issue is active</span>
                     </label>
 
-                    <div class="flex items-center gap-2">
-                      <button type="submit" class="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition cursor-pointer">
-                        Save Changes
-                      </button>
-                    </div>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition cursor-pointer">
+                      Save Changes
+                    </button>
                   </div>
                 </form>
 
-                <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>" onsubmit="return confirm('Permanently delete this entry?');" class="mt-2 text-right">
-                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                <form method="POST" action="<?= $actionUrl; ?>" onsubmit="return confirm('Permanently delete this entry?');" class="mt-2 text-right">
+                  <?= $csrfInput; ?>
                   <input type="hidden" name="action" value="delete_log">
                   <input type="hidden" name="id" value="<?= $id; ?>">
                   <button type="submit" class="text-[11px] font-semibold text-slate-400 hover:text-red-600 transition cursor-pointer">
@@ -521,7 +489,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             <thead class="bg-slate-50 text-slate-400 font-bold text-[10px] uppercase tracking-widest">
               <tr>
                 <th class="px-4 py-3">Date / Location</th>
-                <th class="px-4 py-3">Area / Volunteer</th>
+                <th class="px-4 py-3">Role / Logged by</th>
                 <th class="px-4 py-3">Outcome</th>
                 <th class="px-4 py-3">Notes</th>
                 <th class="px-4 py-3 text-right">Actions</th>
@@ -530,43 +498,37 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             <tbody class="divide-y divide-slate-100 bg-white">
               <?php foreach ($rows as $row):
                 $id = (int) $row['id'];
-                $svcLabel = TechLogbookRepository::getServiceLabel($row['service_key'], true);
-                $postLabel = TechLogbookRepository::getPostLabel($row['service_key'], $row['tech_post']);
+                $outcomeMeta = TechLogbookRepository::getOutcomeMeta($row['outcome']);
               ?>
                 <tr class="hover:bg-slate-50/70 transition-colors align-top">
                   <td class="px-4 py-3.5 whitespace-nowrap">
-                    <div class="font-bold text-slate-900 text-xs"><?= htmlspecialchars(date('M j, Y', strtotime($row['service_date']))); ?></div>
-                    <div class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars($svcLabel); ?></div>
+                    <div class="font-bold text-slate-900 text-xs"><?= e(date('M j, Y', strtotime($row['service_date']))); ?></div>
+                    <div class="text-[11px] text-slate-500 mt-0.5"><?= e(TechLogbookRepository::getServiceLabel($row['service_key'], true)); ?></div>
                   </td>
                   <td class="px-4 py-3.5 whitespace-nowrap">
-                    <div class="font-semibold text-slate-800 text-xs"><?= htmlspecialchars($postLabel); ?></div>
-                    <div class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars($row['volunteer_name']); ?></div>
+                    <div class="font-semibold text-slate-800 text-xs"><?= e(TechLogbookRepository::getPostLabel($row['service_key'], $row['tech_post'])); ?></div>
+                    <div class="text-[11px] text-slate-500 mt-0.5"><?= e($row['volunteer_name']); ?></div>
                   </td>
                   <td class="px-4 py-3.5 whitespace-nowrap">
-                    <?php if ($row['outcome'] === 'good'): ?>
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">👍 Went Well</span>
-                    <?php else: ?>
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">⚠️ Had Issues</span>
-                    <?php endif; ?>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?= $outcomeMeta['badge_classes']; ?>">
+                      <?= $outcomeMeta['label']; ?>
+                    </span>
 
-                    <?php if (!empty($row['is_issue'])): ?>
+                    <?php if (!empty($row['is_issue'])):
+                      $st = $row['issue_status'] ?? 'open';
+                    ?>
                       <div class="mt-1">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
-                          Issue: <?= htmlspecialchars($issueStatuses[$row['issue_status']] ?? $row['issue_status']); ?>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase <?= TechLogbookRepository::getStatusBadgeClasses($st); ?>">
+                          Issue: <?= e(TechLogbookRepository::getStatusLabel($st)); ?>
                         </span>
                       </div>
                     <?php endif; ?>
                   </td>
-                  <td class="px-4 py-3.5 text-xs text-slate-700 max-w-md whitespace-pre-line"><?= htmlspecialchars($row['notes']); ?></td>
+                  <td class="px-4 py-3.5 text-xs text-slate-700 max-w-md whitespace-pre-line"><?= e($row['notes']); ?></td>
                   <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-2">
-                    <?php if (!empty($row['is_issue'])): ?>
-                      <a href="?tab=issues&status=all&highlight=<?= $id; ?>"
-                        class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
-                        View Issue
-                      </a>
-                    <?php else: ?>
-                      <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>" class="inline">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                    <?php if (empty($row['is_issue'])): ?>
+                      <form method="POST" action="<?= $actionUrl; ?>" class="inline">
+                        <?= $csrfInput; ?>
                         <input type="hidden" name="action" value="promote_to_issue">
                         <input type="hidden" name="id" value="<?= $id; ?>">
                         <button type="submit" class="px-2.5 py-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-semibold cursor-pointer">
@@ -575,8 +537,13 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                       </form>
                     <?php endif; ?>
 
-                    <form method="POST" action="<?= htmlspecialchars($buildRedirectUrl()); ?>" class="inline" onsubmit="return confirm('Delete this log entry?');">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken); ?>">
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=logs"
+                      class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
+                      View
+                    </a>
+
+                    <form method="POST" action="<?= $actionUrl; ?>" class="inline" onsubmit="return confirm('Delete this log entry?');">
+                      <?= $csrfInput; ?>
                       <input type="hidden" name="action" value="delete_log">
                       <input type="hidden" name="id" value="<?= $id; ?>">
                       <button type="submit" class="px-2 py-1 text-slate-400 hover:text-red-600 text-xs font-semibold cursor-pointer">
@@ -597,7 +564,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
 <script>
   function copyPublicUrl(buttonEl) {
     const urlText = document.getElementById('publicUrlText').textContent.trim();
-    navigator.clipboard.writeText(urlText).then(() => {
+    copyTextToClipboard(urlText, () => {
       const span = buttonEl.querySelector('span');
       const original = span.textContent;
       span.textContent = 'Copied!';
@@ -606,12 +573,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         span.textContent = original;
         buttonEl.classList.remove('border-emerald-400', 'text-emerald-700', 'bg-emerald-50');
       }, 2000);
-    }).catch((err) => {
-      console.error('Copy failed:', err);
     });
   }
 </script>
 
 <?php
 require_once __DIR__ . '/../../../templates/dashboard/footer.php';
-?>

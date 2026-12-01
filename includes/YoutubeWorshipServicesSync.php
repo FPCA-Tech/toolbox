@@ -1,42 +1,62 @@
 <?php
 // includes/YoutubeWorshipServicesSync.php
+
 class YoutubeWorshipServicesSync
 {
+  private const HTTP_TIMEOUT_SECONDS = 15;
+
   public static function run(PDO $pdo): void
   {
     $items = self::fetchPlaylistItems();
-
-    if (empty($items)) {
-      echo "No playlist items returned; nothing to sync." . PHP_EOL;
+    if ($items === []) {
+      echo 'No playlist items returned; nothing to sync.' . PHP_EOL;
       return;
     }
 
     $detailsLookup = self::fetchVideoDetails($items);
+    $tz = new DateTimeZone('America/New_York');
 
     $upsertStmt = $pdo->prepare("
-            INSERT INTO youtube_worship_services (video_id, title, preacher, worship_type, is_upcoming, privacy_status, upload_status, scheduled_start, thumbnail, published_at)
-            VALUES (:video_id, :title, :preacher, :worshipType, :is_upcoming, :privacy_status, :upload_status, :scheduled_start, :thumbnail, :published_at)
-            ON DUPLICATE KEY UPDATE
-                title = VALUES(title),
-                preacher = VALUES(preacher),
-                worship_type = VALUES(worship_type),
-                is_upcoming = VALUES(is_upcoming),
-                privacy_status = VALUES(privacy_status),
-                upload_status = VALUES(upload_status),
-                scheduled_start = VALUES(scheduled_start),
-                thumbnail = VALUES(thumbnail)
-        ");
+      INSERT INTO youtube_worship_services (
+        video_id, title, preacher, worship_type, is_upcoming,
+        privacy_status, upload_status, scheduled_start, thumbnail, published_at
+      ) VALUES (
+        :video_id, :title, :preacher, :worshipType, :is_upcoming,
+        :privacy_status, :upload_status, :scheduled_start, :thumbnail, :published_at
+      )
+      ON DUPLICATE KEY UPDATE
+        title = VALUES(title),
+        preacher = VALUES(preacher),
+        worship_type = VALUES(worship_type),
+        is_upcoming = VALUES(is_upcoming),
+        privacy_status = VALUES(privacy_status),
+        upload_status = VALUES(upload_status),
+        scheduled_start = VALUES(scheduled_start),
+        thumbnail = VALUES(thumbnail)
+    ");
     $deleteStmt = $pdo->prepare('DELETE FROM youtube_worship_services WHERE video_id = :video_id');
 
     // Oldest published first, so inserts happen in a stable, readable order.
     $items = array_reverse($items);
 
-    foreach ($items as $item) {
-      self::upsertVideo($item, $detailsLookup, $upsertStmt, $deleteStmt);
-    }
+    $pdo->beginTransaction();
+    try {
+      foreach ($items as $item) {
+        self::upsertVideo($item, $detailsLookup, $upsertStmt, $deleteStmt, $tz);
+      }
 
-    $updateSyncStmt = $pdo->prepare("UPDATE site_settings SET setting_value = :current_time WHERE setting_key = 'last_youtube_worship_services_sync'");
-    $updateSyncStmt->execute([':current_time' => time()]);
+      $updateSyncStmt = $pdo->prepare(
+        "UPDATE site_settings SET setting_value = :current_time WHERE setting_key = 'last_youtube_worship_services_sync'"
+      );
+      $updateSyncStmt->execute([':current_time' => time()]);
+
+      $pdo->commit();
+    } catch (Throwable $e) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      throw $e;
+    }
 
     echo 'Synced ' . count($items) . ' playlist items.' . PHP_EOL;
   }
@@ -50,30 +70,28 @@ class YoutubeWorshipServicesSync
     $allItems = [];
 
     do {
-      $tokenParam = !empty($nextPageToken) ? '&pageToken=' . $nextPageToken : '';
+      $tokenParam = $nextPageToken !== '' ? '&pageToken=' . rawurlencode($nextPageToken) : '';
       $apiUrl = 'https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50'
-        . $tokenParam . '&playlistId=' . YT_PLAYLIST . '&key=' . YT_API_KEY;
+        . $tokenParam . '&playlistId=' . rawurlencode(YT_PLAYLIST) . '&key=' . rawurlencode(YT_API_KEY);
 
       $data = self::fetchJson($apiUrl);
-
       if ($data === null) {
         error_log('YoutubeSync: playlist page fetch failed, stopping pagination early');
         break;
       }
 
       if (!empty($data['items'])) {
-        $allItems = array_merge($allItems, $data['items']);
+        array_push($allItems, ...$data['items']);
       }
 
-      $nextPageToken = $data['nextPageToken'] ?? '';
-    } while (!empty($nextPageToken));
+      $nextPageToken = (string) ($data['nextPageToken'] ?? '');
+    } while ($nextPageToken !== '');
 
     return $allItems;
   }
 
   /**
-   * Batches video IDs into groups of 50 and fetches snippet/liveStreamingDetails/status
-   * for each batch via videos.list.
+   * Batches video IDs into groups of 50 and fetches snippet/liveStreamingDetails/status via videos.list.
    */
   private static function fetchVideoDetails(array $items): array
   {
@@ -81,15 +99,14 @@ class YoutubeWorshipServicesSync
 
     foreach (array_chunk($items, 50) as $chunk) {
       $videoIds = array_map(
-        static fn(array $item) => $item['snippet']['resourceId']['videoId'],
+        static fn(array $item): string => (string) $item['snippet']['resourceId']['videoId'],
         $chunk
       );
 
       $url = 'https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails,status&id='
-        . implode(',', $videoIds) . '&key=' . YT_API_KEY;
+        . implode(',', $videoIds) . '&key=' . rawurlencode(YT_API_KEY);
 
       $data = self::fetchJson($url);
-
       if ($data === null) {
         error_log('YoutubeSync: video details fetch failed for a batch, skipping it');
         continue;
@@ -97,11 +114,11 @@ class YoutubeWorshipServicesSync
 
       foreach ($data['items'] ?? [] as $videoItem) {
         $detailsLookup[$videoItem['id']] = [
-          'tags'                => $videoItem['snippet']['tags'] ?? [],
+          'tags'                 => $videoItem['snippet']['tags'] ?? [],
           'liveBroadcastContent' => $videoItem['snippet']['liveBroadcastContent'] ?? 'none',
-          'scheduledStartTime'  => $videoItem['liveStreamingDetails']['scheduledStartTime'] ?? null,
-          'privacyStatus'       => $videoItem['status']['privacyStatus'] ?? 'public',
-          'uploadStatus'        => $videoItem['status']['uploadStatus'] ?? 'processed',
+          'scheduledStartTime'   => $videoItem['liveStreamingDetails']['scheduledStartTime'] ?? null,
+          'privacyStatus'        => $videoItem['status']['privacyStatus'] ?? 'public',
+          'uploadStatus'         => $videoItem['status']['uploadStatus'] ?? 'processed',
         ];
       }
     }
@@ -109,20 +126,23 @@ class YoutubeWorshipServicesSync
     return $detailsLookup;
   }
 
-  private static function upsertVideo(array $item, array $detailsLookup, PDOStatement $upsertStmt, PDOStatement $deleteStmt): void
-  {
-    $snippet    = $item['snippet'];
-    $videoId    = $snippet['resourceId']['videoId'];
-    $titleLower = strtolower($snippet['title'] ?? '');
+  private static function upsertVideo(
+    array $item,
+    array $detailsLookup,
+    PDOStatement $upsertStmt,
+    PDOStatement $deleteStmt,
+    DateTimeZone $tz
+  ): void {
+    $snippet = $item['snippet'];
+    $videoId = $snippet['resourceId']['videoId'];
+    $titleLower = strtolower((string) ($snippet['title'] ?? ''));
 
-    // HARD SAFETY EXCLUSION: scrub anything YouTube reports as a deleted/private placeholder.
-    if (strpos($titleLower, 'deleted video') !== false || strpos($titleLower, 'private video') !== false) {
-      $deleteStmt->execute([':video_id' => $videoId]);
-      return;
-    }
-
-    // HARD DATA LOOKUP SAFETY CHECK: no details returned at all means an orphaned item.
-    if (!isset($detailsLookup[$videoId])) {
+    // Scrub deleted/private placeholders or orphaned playlist items with no video details
+    if (
+      str_contains($titleLower, 'deleted video')
+      || str_contains($titleLower, 'private video')
+      || !isset($detailsLookup[$videoId])
+    ) {
       $deleteStmt->execute([':video_id' => $videoId]);
       return;
     }
@@ -130,13 +150,10 @@ class YoutubeWorshipServicesSync
     $details = $detailsLookup[$videoId];
     [$preacherString, $worshipType] = self::parseTags($details['tags']);
 
-    $isUpcoming = ($details['liveBroadcastContent'] === 'upcoming') ? 1 : 0;
-
     $scheduledStart = null;
     if (!empty($details['scheduledStartTime'])) {
-      $utcDateTime = new DateTime($details['scheduledStartTime']);
-      $utcDateTime->setTimezone(new DateTimeZone('America/New_York'));
-      $scheduledStart = $utcDateTime->format('Y-m-d H:i:s');
+      $utcDateTime = new DateTimeImmutable($details['scheduledStartTime']);
+      $scheduledStart = $utcDateTime->setTimezone($tz)->format('Y-m-d H:i:s');
     }
 
     $upsertStmt->execute([
@@ -144,7 +161,7 @@ class YoutubeWorshipServicesSync
       ':title'           => $snippet['title'],
       ':preacher'        => $preacherString,
       ':worshipType'     => $worshipType,
-      ':is_upcoming'     => $isUpcoming,
+      ':is_upcoming'     => ($details['liveBroadcastContent'] === 'upcoming') ? 1 : 0,
       ':privacy_status'  => $details['privacyStatus'],
       ':upload_status'   => $details['uploadStatus'],
       ':scheduled_start' => $scheduledStart,
@@ -157,36 +174,41 @@ class YoutubeWorshipServicesSync
    * Reads preacher:/worshipType: tags off a video's tag list.
    * @return array{0: ?string, 1: ?string} [preacherString, worshipType]
    */
-  private static function parseTags(array $tags): array
+  public static function parseTags(array $tags): array
   {
-    $preacherArray = [];
-    $worshipType   = null;
+    $preachers = [];
+    $worshipType = null;
 
     foreach ($tags as $tag) {
-      $tagLower = strtolower($tag);
-      if (strpos($tagLower, 'preacher:') === 0) {
-        $preacherArray[] = trim(substr($tag, 9));
-      }
-      if (strpos($tagLower, 'worshiptype:') === 0) {
+      $tagLower = strtolower((string) $tag);
+      if (str_starts_with($tagLower, 'preacher:')) {
+        $preachers[] = trim(substr($tag, 9));
+      } elseif (str_starts_with($tagLower, 'worshiptype:')) {
         $worshipType = trim(substr($tag, 12));
       }
     }
 
-    $preacherString = !empty($preacherArray) ? implode(', ', $preacherArray) : null;
-
-    return [$preacherString, $worshipType];
+    return [
+      $preachers !== [] ? implode(', ', $preachers) : null,
+      $worshipType,
+    ];
   }
 
   private static function fetchJson(string $url): ?array
   {
-    $response = @file_get_contents($url);
+    $context = stream_context_create([
+      'http' => [
+        'timeout' => self::HTTP_TIMEOUT_SECONDS,
+        'ignore_errors' => false,
+      ],
+    ]);
 
+    $response = @file_get_contents($url, false, $context);
     if ($response === false) {
       return null;
     }
 
     $data = json_decode($response, true);
-
     return is_array($data) ? $data : null;
   }
 }

@@ -3,24 +3,31 @@
 
 define('REQUIRE_AUTH', false);
 
-// 1. Require bootstrap - this now handles autoload, env, DB connection, and constants
+if (PHP_SAPI !== 'cli') {
+  http_response_code(403);
+  echo 'CLI access only.';
+  exit;
+}
+
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../includes/YoutubeWorshipServicesSync.php';
 
+$storageDir = __DIR__ . '/../storage';
+if (!is_dir($storageDir)) {
+  mkdir($storageDir, 0755, true);
+}
+
 // Guard against overlapping runs
-$lockFile = fopen(__DIR__ . '/../storage/youtube_worship_services_sync.lock', 'c');
+$lockFile = fopen($storageDir . '/youtube_worship_services_sync.lock', 'c');
 if (!$lockFile || !flock($lockFile, LOCK_EX | LOCK_NB)) {
   fwrite(STDERR, 'Sync already running — exiting.' . PHP_EOL);
   exit(1);
 }
 
 try {
-  // 2. Use the $pdo initialized in bootstrap.php
-  // No need for 'getDatabaseConnection()' here anymore!
-
-  $metaStmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'last_youtube_worship_services_sync' LIMIT 1");
-  $metaStmt->execute();
-  $lastSync = (int) $metaStmt->fetchColumn();
+  $lastSync = (int) $pdo
+    ->query("SELECT setting_value FROM site_settings WHERE setting_key = 'last_youtube_worship_services_sync' LIMIT 1")
+    ->fetchColumn();
 
   if ((time() - $lastSync) < CACHE_TIME) {
     echo 'Skipping — last sync was less than ' . CACHE_TIME . 's ago.' . PHP_EOL;

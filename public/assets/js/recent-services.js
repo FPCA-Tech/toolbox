@@ -1,37 +1,22 @@
 // ==========================================
-// 1. GLOBAL UTILITY AND DATETIME METHODS
+// 1. UTILITY & DATETIME METHODS
 // ==========================================
-const formatUpcomingDate = (dateStr) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr.replace(/-/g, '/'));
+const parseLocalDate = (dateStr) =>
+  dateStr ? new Date(dateStr.replace(/-/g, '/')) : null;
+
+const formatUpcomingDate = (dateObj) => {
+  if (!dateObj) return '';
   return (
-    d.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-    }) +
+    dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
     ' @ ' +
-    d.toLocaleTimeString(undefined, {
-      hour: 'numeric',
-      minute: '2-digit',
-    })
+    dateObj.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   );
 };
 
-const checkIsUpcomingItem = (video, nowInstance) => {
-  const scheduledTime = video.scheduledStart
-    ? new Date(video.scheduledStart.replace(/-/g, '/'))
-    : null;
-  return (
-    Number(video.isUpcoming) === 1 &&
-    scheduledTime &&
-    scheduledTime.getTime() > nowInstance.getTime()
-  );
-};
-
-// Sorts values so that any entries appearing in `priorityOrder` come first
-// (in that order), followed by everything else alphabetically.
-const sortWithPriority = (values, priorityOrder) => {
-  return values.sort((a, b) => {
+// Sorts values so any entries in `priorityOrder` appear first (in that order),
+// followed by everything else alphabetically.
+const sortWithPriority = (values, priorityOrder) =>
+  values.sort((a, b) => {
     const indexA = priorityOrder.indexOf(a);
     const indexB = priorityOrder.indexOf(b);
     if (indexA !== -1 && indexB !== -1) return indexA - indexB;
@@ -39,11 +24,9 @@ const sortWithPriority = (values, priorityOrder) => {
     if (indexB !== -1) return 1;
     return a.localeCompare(b);
   });
-};
 
-// Escapes a string for safe insertion into an HTML attribute or text node.
 const escapeHtml = (str) =>
-  (str || '')
+  String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -51,7 +34,7 @@ const escapeHtml = (str) =>
     .replace(/'/g, '&#39;');
 
 // ==========================================
-// 2. MASTER APPLICATION ENGINE
+// 2. GALLERY ENGINE
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   const contentContainer = document.getElementById('video-grid-wrapper');
@@ -75,85 +58,83 @@ document.addEventListener('DOMContentLoaded', () => {
     'Arabic',
   ];
 
+  // Pre-parse preacher lists and scheduled timestamps once upfront
+  const parsedSermons = allSermons.map((sermon) => {
+    const scheduledDate = parseLocalDate(sermon.scheduledStart);
+    const preachers = sermon.preacher
+      ? sermon.preacher.split(',').map((p) => p.trim()).filter(Boolean)
+      : [];
+    return {
+      ...sermon,
+      preachers,
+      scheduledDate,
+      scheduledMs: scheduledDate ? scheduledDate.getTime() : 0,
+      isUpcomingFlag: Number(sermon.isUpcoming) === 1,
+    };
+  });
+
   let currentRenderedCount = 0;
   let filteredSermons = [];
+  let lastPostedHeight = 0;
 
   const sendHeightToParent = () => {
     if (!contentContainer) return;
-    parent.postMessage(
-      {
-        type: 'resize-iframe',
-        height: contentContainer.offsetHeight,
-      },
-      '*',
-    );
+    const height = contentContainer.offsetHeight;
+    if (height === lastPostedHeight) return;
+    lastPostedHeight = height;
+    parent.postMessage({ type: 'resize-iframe', height }, '*');
   };
 
-  // ==========================================
-  // POPULATE OPTION MENUS
-  // ==========================================
-  // Collects unique values for a given field across all sermons, sorts them
-  // with any preferred entries first, and appends them as <option> elements.
+  // Populate filter dropdowns in a single DocumentFragment per select
   const populateFilterOptions = (selectEl, extractValues, priorityOrder) => {
     const values = new Set();
-    allSermons.forEach((sermon) =>
-      extractValues(sermon).forEach((v) => values.add(v)),
-    );
+    for (const sermon of parsedSermons) {
+      for (const v of extractValues(sermon)) {
+        values.add(v);
+      }
+    }
 
-    const sortedValues = sortWithPriority(Array.from(values), priorityOrder);
-    sortedValues.forEach((value) => {
+    const frag = document.createDocumentFragment();
+    for (const value of sortWithPriority(Array.from(values), priorityOrder)) {
       const opt = document.createElement('option');
       opt.value = value;
       opt.textContent = value;
-      selectEl.appendChild(opt);
-    });
+      frag.appendChild(opt);
+    }
+    selectEl.appendChild(frag);
   };
 
-  populateFilterOptions(
-    preacherSelect,
-    (sermon) =>
-      sermon.preacher ? sermon.preacher.split(',').map((p) => p.trim()) : [],
-    PREACHER_ORDER,
-  );
-
+  populateFilterOptions(preacherSelect, (s) => s.preachers, PREACHER_ORDER);
   populateFilterOptions(
     worshipTypeSelect,
-    (sermon) => (sermon.worshipType ? [sermon.worshipType] : []),
+    (s) => (s.worshipType ? [s.worshipType] : []),
     WORSHIP_TYPE_ORDER,
   );
 
-  // ==========================================
-  // CARD RENDERING
-  // ==========================================
-  const buildCardHTML = (video, nowInstance) => {
-    const safeTitle = escapeHtml(video.title);
-    const isUpcoming = checkIsUpcomingItem(video, nowInstance);
-    const liveDateText = formatUpcomingDate(video.scheduledStart);
+  const isUpcomingAt = (video, nowMs) =>
+    video.isUpcomingFlag && video.scheduledMs > nowMs;
 
-    const preacherHTML = video.preacher
-      ? `
-        <li class="video-preacher">
-          ${video.preacher
-            .split(',')
-            .map((p) => `<span>${escapeHtml(p.trim())}</span>`)
-            .join('')}
-        </li>
-      `
+  const buildCardHTML = (video, nowMs) => {
+    const safeTitle = escapeHtml(video.title);
+    const safeVideoId = encodeURIComponent(video.video_id || '');
+    const safeThumb = escapeHtml(video.thumbnail);
+    const upcomingHTML = isUpcomingAt(video, nowMs)
+      ? `<li class="video-upcoming">Upcoming: ${escapeHtml(formatUpcomingDate(video.scheduledDate))}</li>`
+      : '';
+
+    const preacherHTML = video.preachers.length
+      ? `<li class="video-preacher">${video.preachers.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</li>`
       : '';
 
     const worshipTypeHTML = video.worshipType
       ? `<li class="video-worship-type">${escapeHtml(video.worshipType)}</li>`
       : '';
 
-    const upcomingHTML = isUpcoming
-      ? `<li class="video-upcoming">Upcoming: ${liveDateText}</li>`
-      : '';
-
     return `
-      <a href="https://www.youtube.com/watch?v=${video.video_id}" target="_blank" rel="noopener">
+      <a href="https://www.youtube.com/watch?v=${safeVideoId}" target="_blank" rel="noopener">
         <div class="video-card">
           <div class="thumbnail-wrapper">
-            <img src="${video.thumbnail}" alt="${safeTitle}" loading="lazy">
+            <img src="${safeThumb}" alt="${safeTitle}" loading="lazy">
           </div>
           <div class="video-info">
             <h2 class="video-title">${safeTitle}</h2>
@@ -168,9 +149,6 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   };
 
-  // ==========================================
-  // BATCH RENDERING ENGINE
-  // ==========================================
   const renderNextBatch = () => {
     const nextBatch = filteredSermons.slice(
       currentRenderedCount,
@@ -178,48 +156,35 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     if (nextBatch.length === 0) return;
 
-    const currentNow = new Date();
-    const cardsHTML = nextBatch
-      .map((video) => buildCardHTML(video, currentNow))
-      .join('');
+    const nowMs = Date.now();
+    const cardsHTML = nextBatch.map((v) => buildCardHTML(v, nowMs)).join('');
     gridElement.insertAdjacentHTML('beforeend', cardsHTML);
-
-    gridElement.querySelectorAll('img').forEach((img) => {
-      img.addEventListener('load', sendHeightToParent);
-    });
 
     currentRenderedCount += nextBatch.length;
     sendHeightToParent();
   };
 
-  // ==========================================
-  // RUNTIME INTERACTIVE FILTERING
-  // ==========================================
   const handleFilterChange = () => {
     const selectedPreacher = preacherSelect.value;
     const selectedWorshipType = worshipTypeSelect.value;
     const showUpcoming = upcomingToggle.checked;
-    const currentNow = new Date();
+    const nowMs = Date.now();
 
     gridElement.querySelectorAll('a').forEach((el) => el.remove());
     currentRenderedCount = 0;
 
-    filteredSermons = allSermons.filter((sermon) => {
-      const isItemUpcoming = checkIsUpcomingItem(sermon, currentNow);
-      if (!showUpcoming && isItemUpcoming) return false;
-
-      const preacherMatches =
-        selectedPreacher === 'all' ||
-        (sermon.preacher && sermon.preacher.includes(selectedPreacher));
-      const worshipTypeMatches =
-        selectedWorshipType === 'all' ||
-        sermon.worshipType === selectedWorshipType;
-
-      return preacherMatches && worshipTypeMatches;
+    filteredSermons = parsedSermons.filter((sermon) => {
+      if (!showUpcoming && isUpcomingAt(sermon, nowMs)) return false;
+      if (selectedPreacher !== 'all' && !sermon.preachers.includes(selectedPreacher)) {
+        return false;
+      }
+      if (selectedWorshipType !== 'all' && sermon.worshipType !== selectedWorshipType) {
+        return false;
+      }
+      return true;
     });
 
-    noResultsMsg.style.display =
-      filteredSermons.length === 0 ? 'block' : 'none';
+    noResultsMsg.style.display = filteredSermons.length === 0 ? 'block' : 'none';
     renderNextBatch();
   };
 
@@ -227,16 +192,20 @@ document.addEventListener('DOMContentLoaded', () => {
   worshipTypeSelect.addEventListener('change', handleFilterChange);
   upcomingToggle.addEventListener('change', handleFilterChange);
 
-  // Initialize display (also seeds filteredSermons from the checkbox's
-  // initial state, so a separate pre-filter pass isn't needed).
   handleFilterChange();
 
-  const observer = new IntersectionObserver(
+  const intersectionObserver = new IntersectionObserver(
     (entries) => {
       if (entries[0].isIntersecting) renderNextBatch();
     },
     { rootMargin: '150px' },
   );
-  observer.observe(sentinel);
-  window.addEventListener('resize', sendHeightToParent);
+  intersectionObserver.observe(sentinel);
+
+  // Use ResizeObserver to track layout/image height changes without leaking per-image listeners
+  if (typeof ResizeObserver !== 'undefined' && contentContainer) {
+    new ResizeObserver(sendHeightToParent).observe(contentContainer);
+  } else {
+    window.addEventListener('resize', sendHeightToParent);
+  }
 });
