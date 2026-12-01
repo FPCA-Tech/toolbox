@@ -6,27 +6,27 @@ class TechLogbookRepository
   private static bool $schemaEnsured = false;
 
   /**
-   * Canonical service/rehearsal definitions and their allowed tech posts.
+   * Canonical location definitions and their allowed serving areas.
    */
   public static function getServices(): array
   {
     return [
-      'fellowship_sunday' => [
-        'label' => 'Fellowship Hall — Contemporary Service',
-        'short_label' => 'Fellowship Hall (Sun)',
-        'schedule' => 'Sunday Service',
+      'fellowship_hall' => [
+        'label' => 'Fellowship Hall',
+        'short_label' => 'Fellowship Hall',
+        'description' => 'Contemporary Service & Rehearsal',
         'badge_classes' => 'bg-blue-50 text-blue-700 border-blue-200',
         'posts' => [
           'audio' => 'Audio',
           'lighting' => 'Lighting',
-          'slides' => 'Slides (ProPresenter)',
+          'slides' => 'Slides',
           'livestream' => 'Livestream',
         ],
       ],
-      'sanctuary_sunday' => [
-        'label' => 'Sanctuary — Traditional Service',
-        'short_label' => 'Sanctuary (Sun)',
-        'schedule' => 'Sunday Service',
+      'sanctuary' => [
+        'label' => 'Sanctuary',
+        'short_label' => 'Sanctuary',
+        'description' => 'Traditional Service',
         'badge_classes' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
         'posts' => [
           'audio' => 'Audio',
@@ -34,18 +34,30 @@ class TechLogbookRepository
           'livestream' => 'Livestream',
         ],
       ],
-      'fellowship_thursday' => [
-        'label' => 'Fellowship Hall — Thursday Rehearsal',
-        'short_label' => 'Thursday Rehearsal',
-        'schedule' => 'Thursday Night',
-        'badge_classes' => 'bg-purple-50 text-purple-700 border-purple-200',
-        'posts' => [
-          'audio' => 'Audio',
-          'slides' => 'Slides',
-          'lighting' => 'Lighting (When Rehearsed)',
-        ],
-      ],
     ];
+  }
+
+  /**
+   * Maps legacy service/rehearsal keys onto the simplified location keys
+   * so existing database records display and filter seamlessly.
+   */
+  public static function normalizeServiceKey(string $serviceKey): string
+  {
+    return match ($serviceKey) {
+      'fellowship_sunday', 'fellowship_thursday' => 'fellowship_hall',
+      'sanctuary_sunday' => 'sanctuary',
+      default => $serviceKey,
+    };
+  }
+
+  public static function getServiceKeyGroup(string $serviceKey): array
+  {
+    $normalized = self::normalizeServiceKey($serviceKey);
+    return match ($normalized) {
+      'fellowship_hall' => ['fellowship_hall', 'fellowship_sunday', 'fellowship_thursday'],
+      'sanctuary' => ['sanctuary', 'sanctuary_sunday'],
+      default => [$serviceKey],
+    };
   }
 
   public static function getAllPosts(): array
@@ -91,18 +103,27 @@ class TechLogbookRepository
 
   public static function getServiceLabel(string $serviceKey, bool $short = false): string
   {
+    $normalized = self::normalizeServiceKey($serviceKey);
     $services = self::getServices();
-    if (!isset($services[$serviceKey])) {
+    if (!isset($services[$normalized])) {
       return $serviceKey;
     }
-    return $short ? $services[$serviceKey]['short_label'] : $services[$serviceKey]['label'];
+    return $short ? $services[$normalized]['short_label'] : $services[$normalized]['label'];
+  }
+
+  public static function getServiceBadgeClasses(string $serviceKey): string
+  {
+    $normalized = self::normalizeServiceKey($serviceKey);
+    $services = self::getServices();
+    return $services[$normalized]['badge_classes'] ?? 'bg-slate-100 text-slate-700 border-slate-200';
   }
 
   public static function getPostLabel(string $serviceKey, string $techPost): string
   {
+    $normalized = self::normalizeServiceKey($serviceKey);
     $services = self::getServices();
-    if (isset($services[$serviceKey]['posts'][$techPost])) {
-      return $services[$serviceKey]['posts'][$techPost];
+    if (isset($services[$normalized]['posts'][$techPost])) {
+      return $services[$normalized]['posts'][$techPost];
     }
     $all = self::getAllPosts();
     return $all[$techPost] ?? $techPost;
@@ -110,12 +131,7 @@ class TechLogbookRepository
 
   public static function getDefaultServiceForTime(?DateTimeInterface $now = null): string
   {
-    $dt = $now ?? new DateTimeImmutable('now');
-    // Day of week: 4 = Thursday
-    if ((int) $dt->format('N') === 4) {
-      return 'fellowship_thursday';
-    }
-    return 'fellowship_sunday';
+    return 'fellowship_hall';
   }
 
   public static function ensureSchema(PDO $pdo): void
@@ -175,9 +191,9 @@ class TechLogbookRepository
     $errors = [];
 
     if (!self::isValidService($serviceKey)) {
-      $errors[] = 'Please select a valid service or rehearsal.';
+      $errors[] = 'Please select a valid location.';
     } elseif (!self::isValidServicePost($serviceKey, $techPost)) {
-      $errors[] = 'Please select a valid tech post for the chosen service.';
+      $errors[] = 'Please select a valid area for the chosen location.';
     }
 
     $parsedDate = DateTimeImmutable::createFromFormat('Y-m-d', $serviceDate);
@@ -337,8 +353,10 @@ class TechLogbookRepository
     }
 
     if (!empty($filters['service_key']) && self::isValidService($filters['service_key'])) {
-      $where[] = 'service_key = ?';
-      $params[] = $filters['service_key'];
+      $keys = self::getServiceKeyGroup($filters['service_key']);
+      $placeholders = implode(', ', array_fill(0, count($keys), '?'));
+      $where[] = "service_key IN ({$placeholders})";
+      array_push($params, ...$keys);
     }
 
     if (!empty($filters['tech_post']) && array_key_exists($filters['tech_post'], self::getAllPosts())) {
