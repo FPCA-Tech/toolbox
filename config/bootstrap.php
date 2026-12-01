@@ -31,6 +31,17 @@ define('YT_PLAYLIST', $_ENV['YT_PLAYLIST']);
 // FIXED: Removed the extra '$' and ensured clean cast
 define('CACHE_TIME', (int) ($_ENV['CACHE_TIME'] ?? 3600));
 
+// Optional App URL & Mailer / Logbook Notification settings
+define('APP_URL', rtrim($_ENV['APP_URL'] ?? '', '/'));
+define('LOGBOOK_NOTIFY_EMAIL', trim($_ENV['LOGBOOK_NOTIFY_EMAIL'] ?? ''));
+define('MAIL_FROM', trim($_ENV['MAIL_FROM'] ?? ''));
+define('MAIL_FROM_NAME', trim($_ENV['MAIL_FROM_NAME'] ?? 'FPCA Tech Toolbox'));
+define('SMTP_HOST', trim($_ENV['SMTP_HOST'] ?? ''));
+define('SMTP_PORT', (int) ($_ENV['SMTP_PORT'] ?? 587));
+define('SMTP_USER', trim($_ENV['SMTP_USER'] ?? ''));
+define('SMTP_PASS', $_ENV['SMTP_PASS'] ?? '');
+define('SMTP_ENCRYPTION', strtolower(trim($_ENV['SMTP_ENCRYPTION'] ?? 'tls')));
+
 // --- AUTHENTICATION & DATABASE INITIALIZATION ---
 
 // 1. Initialize Session
@@ -58,12 +69,14 @@ function getVersion()
   return $version;
 }
 
-// Get Page Details for the current tool based on the request URI
-$currentPath = $_SERVER['REQUEST_URI'];
+// Get Page Details for the current tool based on the request URI path
+$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $currentTool = null;
 
 foreach ($tools as $tool) {
-  if ($tool['path'] === $currentPath) {
+  $toolPath = rtrim($tool['path'], '/');
+  $normalizedCurrent = rtrim($currentPath, '/');
+  if ($toolPath !== '' && ($normalizedCurrent === $toolPath || strpos($normalizedCurrent, $toolPath . '/') === 0)) {
     $currentTool = $tool;
     break;
   }
