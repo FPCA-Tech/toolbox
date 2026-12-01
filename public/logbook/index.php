@@ -101,9 +101,9 @@ try {
 $submittedSuccess = isset($_GET['submitted']) && $_GET['submitted'] === '1';
 $submittedFlagged = isset($_GET['flagged']) && $_GET['flagged'] === '1';
 
-// Ensure initial tech_post falls back cleanly if invalid for selected service
+// Ensure initial tech_post falls back cleanly if invalid for selected location
 if (!TechLogbookRepository::isValidService($formData['service_key'])) {
-  $formData['service_key'] = 'fellowship_sunday';
+  $formData['service_key'] = 'fellowship_hall';
 }
 $selectedPosts = $services[$formData['service_key']]['posts'];
 if (!isset($selectedPosts[$formData['tech_post']])) {
@@ -138,7 +138,7 @@ foreach ($services as $key => $svc) {
         <img src="/assets/images/logo.png" alt="FPCA Tech" class="h-10 w-auto">
         <div class="border-l border-gray-700 pl-3.5">
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Tech Team Logbook</h1>
-          <p class="text-xs text-slate-400">Sunday Services &amp; Thursday Rehearsal Notes</p>
+          <p class="text-xs text-slate-400">Service &amp; Rehearsal Notes</p>
         </div>
       </div>
 
@@ -197,7 +197,7 @@ foreach ($services as $key => $svc) {
       <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-7">
         <div class="border-b border-slate-100 pb-4 mb-5">
           <h2 class="text-lg font-bold text-slate-900">Log a Service or Rehearsal</h2>
-          <p class="text-xs text-slate-500 mt-1">No login needed. Pick your service, post, and let us know how everything ran.</p>
+          <p class="text-xs text-slate-500 mt-1">No login needed. Pick your location, area, and let us know how everything ran.</p>
         </div>
 
         <form method="POST" action="./index.php" id="logbookForm" class="space-y-6">
@@ -208,12 +208,12 @@ foreach ($services as $key => $svc) {
             <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
           </div>
 
-          <!-- 1. Service / Event -->
+          <!-- 1. Location -->
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-              1. Service or Rehearsal <span class="text-red-500">*</span>
+              1. Location <span class="text-red-500">*</span>
             </label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <?php foreach ($services as $key => $svc):
                 $checked = ($formData['service_key'] === $key);
               ?>
@@ -221,15 +221,12 @@ foreach ($services as $key => $svc) {
                   <input type="radio" name="service_key" value="<?= htmlspecialchars($key); ?>"
                     class="peer sr-only service-radio"
                     <?= $checked ? 'checked' : ''; ?> required>
-                  <div class="h-full p-3.5 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-blue-600 peer-checked:bg-blue-50/50 hover:border-slate-300 transition-all">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 peer-checked:text-blue-600">
-                      <?= htmlspecialchars($svc['schedule']); ?>
+                  <div class="h-full p-4 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-blue-600 peer-checked:bg-blue-50/50 hover:border-slate-300 transition-all">
+                    <div class="text-sm font-bold text-slate-900 leading-snug">
+                      <?= htmlspecialchars($svc['label']); ?>
                     </div>
-                    <div class="text-sm font-bold text-slate-900 mt-0.5 leading-snug">
-                      <?= htmlspecialchars($svc['short_label']); ?>
-                    </div>
-                    <div class="text-[11px] text-slate-500 mt-1">
-                      <?= htmlspecialchars(implode(', ', array_map(fn($p) => explode(' (', $p)[0], $svc['posts']))); ?>
+                    <div class="text-xs text-slate-500 mt-1">
+                      <?= htmlspecialchars($svc['description']); ?>
                     </div>
                   </div>
                 </label>
@@ -237,10 +234,10 @@ foreach ($services as $key => $svc) {
             </div>
           </div>
 
-          <!-- 2. Tech Post -->
+          <!-- 2. Serving Area -->
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-              2. Tech Post <span class="text-red-500">*</span>
+              2. What area were you serving in? <span class="text-red-500">*</span>
             </label>
             <div id="techPostContainer" class="flex flex-wrap gap-2.5">
               <?php foreach ($selectedPosts as $postKey => $postLabel):
@@ -351,7 +348,7 @@ foreach ($services as $key => $svc) {
                   Priority
                 </label>
                 <select name="severity" id="severity"
-                  class="block w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none">
+                  class="block w-full sm:w-80 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none">
                   <option value="low" <?= $formData['severity'] === 'low' ? 'selected' : ''; ?>>Low (Minor / FYI)</option>
                   <option value="normal" <?= $formData['severity'] === 'normal' ? 'selected' : ''; ?>>Normal (Needs Attention)</option>
                   <option value="urgent" <?= $formData['severity'] === 'urgent' ? 'selected' : ''; ?>>Urgent (Broken / Blocking)</option>
@@ -396,7 +393,7 @@ foreach ($services as $key => $svc) {
               $severity = $issue['severity'];
               $svcLabel = TechLogbookRepository::getServiceLabel($issue['service_key'], true);
               $postLabel = TechLogbookRepository::getPostLabel($issue['service_key'], $issue['tech_post']);
-              $svcBadge = $services[$issue['service_key']]['badge_classes'] ?? 'bg-slate-100 text-slate-700 border-slate-200';
+              $svcBadge = TechLogbookRepository::getServiceBadgeClasses($issue['service_key']);
             ?>
               <article class="rounded-xl border border-slate-200 p-4 bg-slate-50/40">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">

@@ -258,7 +258,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         </a>
         <a href="?tab=logs"
           class="py-3.5 text-sm font-bold border-b-2 transition <?= $tab === 'logs' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'; ?>">
-          All Service Logs
+          All Logs
           <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-600">
             <?= $stats['total_logs']; ?>
           </span>
@@ -283,7 +283,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         </div>
       <?php else: ?>
         <div>
-          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Service Outcome</label>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Outcome</label>
           <select name="outcome" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
             <option value="">All Outcomes</option>
             <option value="good" <?= $filterOutcome === 'good' ? 'selected' : ''; ?>>Went Well</option>
@@ -293,9 +293,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
       <?php endif; ?>
 
       <div>
-        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Service / Event</label>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Location</label>
         <select name="service" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
-          <option value="">All Services</option>
+          <option value="">All Locations</option>
           <?php foreach ($services as $sKey => $svc): ?>
             <option value="<?= htmlspecialchars($sKey); ?>" <?= $filterService === $sKey ? 'selected' : ''; ?>>
               <?= htmlspecialchars($svc['short_label']); ?>
@@ -305,9 +305,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
       </div>
 
       <div>
-        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Tech Post</label>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Area</label>
         <select name="post" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-white">
-          <option value="">All Posts</option>
+          <option value="">All Areas</option>
           <?php foreach ($allPosts as $pKey => $pLabel): ?>
             <option value="<?= htmlspecialchars($pKey); ?>" <?= $filterPost === $pKey ? 'selected' : ''; ?>>
               <?= htmlspecialchars($pLabel); ?>
@@ -348,7 +348,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
             $isHighlighted = ($highlightId === $id);
             $svcLabel = TechLogbookRepository::getServiceLabel($row['service_key']);
             $postLabel = TechLogbookRepository::getPostLabel($row['service_key'], $row['tech_post']);
-            $svcBadge = $services[$row['service_key']]['badge_classes'] ?? 'bg-slate-100 text-slate-700 border-slate-200';
+            $svcBadge = TechLogbookRepository::getServiceBadgeClasses($row['service_key']);
 
             $statusClasses = match ($status) {
               'in_progress' => 'bg-blue-100 text-blue-800',
@@ -388,7 +388,7 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100"><?= htmlspecialchars($row['notes']); ?></p>
 
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                    <span>Service Date: <strong class="text-slate-700"><?= htmlspecialchars(date('D, M j, Y', strtotime($row['service_date']))); ?></strong></span>
+                    <span>Date: <strong class="text-slate-700"><?= htmlspecialchars(date('D, M j, Y', strtotime($row['service_date']))); ?></strong></span>
                     <span>Reported by: <strong class="text-slate-700"><?= htmlspecialchars($row['volunteer_name']); ?></strong></span>
                     <span>Outcome: <strong class="<?= $row['outcome'] === 'bad' ? 'text-rose-600' : 'text-emerald-600'; ?>"><?= $row['outcome'] === 'bad' ? 'Had Issues' : 'Went Well'; ?></strong></span>
                     <?php if (!empty($row['notified_at'])): ?>
@@ -520,8 +520,8 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
           <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
             <thead class="bg-slate-50 text-slate-400 font-bold text-[10px] uppercase tracking-widest">
               <tr>
-                <th class="px-4 py-3">Date / Service</th>
-                <th class="px-4 py-3">Post / Volunteer</th>
+                <th class="px-4 py-3">Date / Location</th>
+                <th class="px-4 py-3">Area / Volunteer</th>
                 <th class="px-4 py-3">Outcome</th>
                 <th class="px-4 py-3">Notes</th>
                 <th class="px-4 py-3 text-right">Actions</th>

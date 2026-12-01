@@ -149,7 +149,7 @@ HTML;
 
       <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:18px;">
         <tr>
-          <td style="padding:6px 0; color:#64748b; width:130px; font-weight:600;">Service / Event:</td>
+          <td style="padding:6px 0; color:#64748b; width:130px; font-weight:600;">Location:</td>
           <td style="padding:6px 0; color:#0f172a; font-weight:600;">{$e($serviceLabel)}</td>
         </tr>
         <tr>
@@ -157,7 +157,7 @@ HTML;
           <td style="padding:6px 0; color:#0f172a;">{$e($dateFormatted)}</td>
         </tr>
         <tr>
-          <td style="padding:6px 0; color:#64748b; font-weight:600;">Tech Post:</td>
+          <td style="padding:6px 0; color:#64748b; font-weight:600;">Area:</td>
           <td style="padding:6px 0; color:#0f172a; font-weight:600;">{$e($postLabel)}</td>
         </tr>
         <tr>
@@ -165,7 +165,7 @@ HTML;
           <td style="padding:6px 0; color:#0f172a;">{$volunteer}</td>
         </tr>
         <tr>
-          <td style="padding:6px 0; color:#64748b; font-weight:600;">Service Rating:</td>
+          <td style="padding:6px 0; color:#64748b; font-weight:600;">Outcome:</td>
           <td style="padding:6px 0; color:#0f172a;">{$e($outcomeLabel)}</td>
         </tr>
       </table>
