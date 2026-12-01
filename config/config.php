@@ -16,5 +16,12 @@ $tools = [
     'desc' => 'Schedule redirect links for things like Youtube Embeds, recurring newsletter links, etc.',
     'target' => '_self',
     'icon' => '🔗'
+  ],
+  'logbook' => [
+    'name' => 'Tech Team Logbook',
+    'path' => '/tools/logbook/',
+    'desc' => 'Review service & rehearsal notes from volunteers and track flagged tech issues.',
+    'target' => '_self',
+    'icon' => '📋'
   ]
 ];
