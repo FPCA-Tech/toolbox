@@ -1,6 +1,6 @@
 <?php
 // config/config.php
-$version = '1.2.0';
+$version = '1.2.1';
 
 $tools = [
   'recent-worship-services' => [

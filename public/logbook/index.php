@@ -166,7 +166,7 @@ require __DIR__ . '/../../templates/logbook/header.php';
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
               1. Location <span class="text-red-500">*</span>
             </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <?php foreach ($services as $key => $svc): ?>
                 <label class="cursor-pointer group">
                   <input type="radio" name="service_key" value="<?= e($key); ?>"
