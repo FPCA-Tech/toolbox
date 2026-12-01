@@ -527,15 +527,10 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   <td class="px-4 py-3.5 text-xs text-slate-700 max-w-md whitespace-pre-line"><?= e($row['notes']); ?></td>
                   <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-2">
                     <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=logs"
-                      class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold">
+                      class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
                       View
                     </a>
-                    <?php if (!empty($row['is_issue'])): ?>
-                      <a href="?tab=issues&status=all&highlight=<?= $id; ?>"
-                        class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
-                        In Tracker
-                      </a>
-                    <?php else: ?>
+                    <?php if (empty($row['is_issue'])): ?>
                       <form method="POST" action="<?= $actionUrl; ?>" class="inline">
                         <?= $csrfInput; ?>
                         <input type="hidden" name="action" value="promote_to_issue">
