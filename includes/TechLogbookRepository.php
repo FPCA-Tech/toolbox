@@ -29,6 +29,17 @@ class TechLogbookRepository
         'general' => 'General / Overall Worship',
       ],
     ],
+    'chapel' => [
+      'label' => 'Chapel',
+      'short_label' => 'Chapel',
+      'description' => 'Arabic, Chin/Burmese & Small Services',
+      'badge_classes' => 'bg-teal-50 text-teal-700 border-teal-200',
+      'posts' => [
+        'audio' => 'Audio',
+        'livestream' => 'Livestream',
+        'general' => 'General / Overall Worship',
+      ],
+    ],
   ];
 
   private const SERVICE_ALIASES = [
