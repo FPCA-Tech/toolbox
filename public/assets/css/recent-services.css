@@ -269,15 +269,7 @@ input:checked + .slider::before {
   width: 100%;
 }
 
-.video-preacher {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: #555;
-  display: inline-flex;
-  align-items: center;
-  list-style-type: none;
-}
-
+.video-preacher,
 .video-worship-type {
   font-size: 0.85rem;
   font-weight: 500;

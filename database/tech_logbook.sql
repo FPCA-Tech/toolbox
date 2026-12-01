@@ -1,6 +1,6 @@
 -- Tech Team Logbook & Issue Tracker Schema
 -- Run manually if your database user does not have CREATE TABLE privileges.
--- The application will also run CREATE TABLE IF NOT EXISTS automatically.
+-- The application will also create the table automatically on first missing-table access.
 
 CREATE TABLE IF NOT EXISTS tech_logs (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS tech_logs (
   notification_error VARCHAR(255) NULL DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_service_date (service_date),
+  INDEX idx_service_date_created (service_date, created_at),
   INDEX idx_issue_status (is_issue, issue_status),
   INDEX idx_service_post (service_key, tech_post),
   INDEX idx_created_at (created_at)
