@@ -526,10 +526,6 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                   </td>
                   <td class="px-4 py-3.5 text-xs text-slate-700 max-w-md whitespace-pre-line"><?= e($row['notes']); ?></td>
                   <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-2">
-                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=logs"
-                      class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
-                      View
-                    </a>
                     <?php if (empty($row['is_issue'])): ?>
                       <form method="POST" action="<?= $actionUrl; ?>" class="inline">
                         <?= $csrfInput; ?>
@@ -540,6 +536,11 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
                         </button>
                       </form>
                     <?php endif; ?>
+
+                    <a href="/tools/logbook/view.php?id=<?= $id; ?>&amp;from=logs"
+                      class="inline-block px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
+                      View
+                    </a>
 
                     <form method="POST" action="<?= $actionUrl; ?>" class="inline" onsubmit="return confirm('Delete this log entry?');">
                       <?= $csrfInput; ?>
