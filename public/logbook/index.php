@@ -150,7 +150,7 @@ require __DIR__ . '/../../templates/logbook/header.php';
       <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-7">
         <div class="border-b border-slate-100 pb-4 mb-5">
           <h2 class="text-lg font-bold text-slate-900">Log a Service or Rehearsal</h2>
-          <p class="text-xs text-slate-500 mt-1">No login needed. Pick your location, area, and let us know how everything ran.</p>
+          <p class="text-xs text-slate-500 mt-1">No login needed. Pick your location, role, and let us know how everything ran.</p>
         </div>
 
         <form method="POST" action="./index.php" id="logbookForm" class="space-y-6">
@@ -181,10 +181,10 @@ require __DIR__ . '/../../templates/logbook/header.php';
             </div>
           </div>
 
-          <!-- 2. Serving Area -->
+          <!-- 2. Role -->
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-              2. What area were you serving in? <span class="text-red-500">*</span>
+              2. Role <span class="text-red-500">*</span>
             </label>
             <div id="techPostContainer" class="flex flex-wrap gap-2.5">
               <?php foreach ($selectedPosts as $postKey => $postLabel): ?>

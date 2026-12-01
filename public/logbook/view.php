@@ -107,7 +107,7 @@ require __DIR__ . '/../../templates/logbook/header.php';
             </div>
 
             <div class="flex items-center justify-between sm:block gap-2">
-              <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Area</dt>
+              <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Role</dt>
               <dd class="sm:mt-1.5">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700">
                   <?= e($areaLabel); ?>
