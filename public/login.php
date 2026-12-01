@@ -1,33 +1,28 @@
 <?php
 // public/login.php
-// 1. Inform the bootstrapper that authentication is NOT required to view this file
-define('REQUIRE_AUTH', false);
 
-// 2. Load dependencies via the centralized application bootstrapper
+define('REQUIRE_AUTH', false);
+define('START_SESSION', true);
+
 require_once __DIR__ . '/../config/bootstrap.php';
+
+$auth = new Auth($pdo);
+if ($auth->isLoggedIn()) {
+  redirect('/index.php');
+}
 
 $error = '';
 
-// 3. Process Authentication Form Post Payloads
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $username = trim($_POST['username'] ?? '');
-  $password = $_POST['password'] ?? '';
+  $username = trim((string) ($_POST['username'] ?? ''));
+  $password = (string) ($_POST['password'] ?? '');
 
-  if (empty($username) || empty($password)) {
+  if ($username === '' || $password === '') {
     $error = 'Please fill out all credentials.';
+  } elseif ($auth->login($username, $password)) {
+    redirect('/index.php');
   } else {
-    // THE FIX: Grab the connection and inject it into the new Auth instance
-    $db = Database::getConnection();
-    $auth = new Auth($db);
-
-    // Call the dynamic instance method cleanly
-    if ($auth->login($username, $password)) {
-      // Success! Send them straight onto the primary dashboard home index
-      header('Location: /index.php');
-      exit;
-    } else {
-      $error = 'Invalid username or password. Please try again.';
-    }
+    $error = 'Invalid username or password. Please try again.';
   }
 }
 ?>
@@ -45,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   <div class="w-full max-w-md">
     <div class="text-center mb-4">
-      <div class=" inline-flex items-center justify-center rounded-xl bg-gray-900 text-white text-2xl font-bold shadow-md mb-3 p-2">
+      <div class="inline-flex items-center justify-center rounded-xl bg-gray-900 text-white text-2xl font-bold shadow-md mb-3 p-2">
         <img src="/assets/images/logo.png" alt="FPCA Tech Tools" class="h-20 w-auto">
       </div>
       <h1 class="text-2xl font-extrabold tracking-tight text-gray-900 sr-only">FPCA Tech Tools</h1>
@@ -53,10 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200/80">
 
-      <?php if (!empty($error)): ?>
+      <?php if ($error !== ''): ?>
         <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 mb-5 text-xs font-semibold rounded-r shadow-inner flex items-center space-x-2">
           <span>⚠️</span>
-          <span><?php echo htmlspecialchars($error); ?></span>
+          <span><?= e($error); ?></span>
         </div>
       <?php endif; ?>
 
@@ -90,8 +85,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <div class="text-center mt-6 text-xs text-slate-400 font-medium">
-      <a href="https://fpcallentown.org" target="_blank" class="hover:text-slate-600 transition hover:underline">
-        &copy; <?php echo date('Y'); ?> First Presbyterian Church Allentown
+      <a href="https://fpcallentown.org" target="_blank" rel="noopener noreferrer" class="hover:text-slate-600 transition hover:underline">
+        &copy; <?= date('Y'); ?> First Presbyterian Church Allentown
       </a>
     </div>
   </div>

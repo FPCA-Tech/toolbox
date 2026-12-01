@@ -1,6 +1,8 @@
 <?php
 // public/logout.php
-session_start();
-session_destroy();
-header('Location: /login.php');
-exit;
+
+require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/Auth.php';
+
+Auth::logout();
+redirect('/login.php');

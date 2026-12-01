@@ -4,7 +4,7 @@
   <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2">
 
     <div>
-      &copy; <?php echo date('Y'); ?> First Presbyterian Church Allentown.
+      &copy; <?= date('Y'); ?> First Presbyterian Church Allentown.
     </div>
 
     <div class="flex items-center space-x-2 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-md text-gray-600 font-mono text-[11px]">
@@ -14,14 +14,14 @@
       </span>
       <span>Server Time:</span>
       <span class="font-bold text-blue-900">
-        <?php echo date('l, M j, Y — g:i a T'); ?>
+        <?= date('l, M j, Y — g:i a T'); ?>
       </span>
     </div>
 
     <div class="w-full md:hidden" aria-hidden="true"></div>
 
     <div class="block basis-full md:hidden text-center w-full mt-2 text-slate-400">
-      Version: <?php echo htmlspecialchars(getVersion()); ?>
+      Version: <?= e(getVersion()); ?>
     </div>
 
   </div>
