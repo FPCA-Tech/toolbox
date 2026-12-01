@@ -157,30 +157,10 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
     <article class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-5 sm:p-6 space-y-5">
 
-        <!-- Header Badges & Quick Status Actions -->
+        <!-- Header & Quick Status Actions -->
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-100 pb-4">
-          <div class="space-y-2.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-mono font-bold text-slate-400">#<?= $entryId; ?></span>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border <?= TechLogbookRepository::getServiceBadgeClasses($entry['service_key']); ?>">
-                <?= e($locationLabel); ?>
-              </span>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
-                <?= e($areaLabel); ?>
-              </span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <?= $outcomeMeta['badge_classes']; ?>">
-                <?= $outcomeMeta['label']; ?>
-              </span>
-              <?php if ($isIssue): ?>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getStatusBadgeClasses($status); ?>">
-                  <?= e(TechLogbookRepository::getStatusLabel($status)); ?>
-                </span>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getSeverityBadgeClasses($severity); ?>">
-                  <?= e(TechLogbookRepository::getSeverityLabel($severity)); ?>
-                </span>
-              <?php endif; ?>
-            </div>
-
+          <div class="space-y-1">
+            <div class="text-xs font-mono font-bold text-slate-400">Entry #<?= $entryId; ?></div>
             <h2 class="text-xl font-bold text-slate-900 leading-snug">
               <?= e($isIssue ? ($entry['issue_summary'] ?: 'Reported Issue') : "{$locationLabel} — {$areaLabel}"); ?>
             </h2>
@@ -232,27 +212,69 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
         </div>
 
         <!-- Metadata Grid -->
-        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50/60 rounded-xl p-4 border border-slate-100 text-xs">
+        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50/70 rounded-xl p-4 sm:p-5 border border-slate-200/80 text-xs">
+          <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Location</dt>
+            <dd class="mt-1.5">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border <?= TechLogbookRepository::getServiceBadgeClasses($entry['service_key']); ?>">
+                <?= e($locationLabel); ?>
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Area</dt>
+            <dd class="mt-1.5">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700">
+                <?= e($areaLabel); ?>
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outcome</dt>
+            <dd class="mt-1.5">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold <?= $outcomeMeta['badge_classes']; ?>">
+                <?= $outcomeMeta['label']; ?>
+              </span>
+            </dd>
+          </div>
+          <?php if ($isIssue): ?>
+            <div>
+              <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Issue Status</dt>
+              <dd class="mt-1.5">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getStatusBadgeClasses($status); ?>">
+                  <?= e(TechLogbookRepository::getStatusLabel($status)); ?>
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Priority</dt>
+              <dd class="mt-1.5">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide <?= TechLogbookRepository::getSeverityBadgeClasses($severity); ?>">
+                  <?= e(TechLogbookRepository::getSeverityLabel($severity)); ?>
+                </span>
+              </dd>
+            </div>
+          <?php endif; ?>
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Service / Rehearsal Date</dt>
-            <dd class="mt-1 font-semibold text-slate-800"><?= e(date('D, M j, Y', strtotime($entry['service_date']))); ?></dd>
+            <dd class="mt-1.5 font-semibold text-slate-800"><?= e(date('D, M j, Y', strtotime($entry['service_date']))); ?></dd>
           </div>
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Reported By</dt>
-            <dd class="mt-1 font-semibold text-slate-800"><?= e($entry['volunteer_name']); ?></dd>
+            <dd class="mt-1.5 font-semibold text-slate-800"><?= e($entry['volunteer_name']); ?></dd>
           </div>
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Logged At</dt>
-            <dd class="mt-1 text-slate-700"><?= e(date('M j, Y g:i a', strtotime($entry['created_at']))); ?></dd>
+            <dd class="mt-1.5 text-slate-700"><?= e(date('M j, Y g:i a', strtotime($entry['created_at']))); ?></dd>
           </div>
           <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Last Updated</dt>
-            <dd class="mt-1 text-slate-700"><?= e(date('M j, Y g:i a', strtotime($entry['updated_at']))); ?></dd>
+            <dd class="mt-1.5 text-slate-700"><?= e(date('M j, Y g:i a', strtotime($entry['updated_at']))); ?></dd>
           </div>
           <?php if ($isIssue): ?>
-            <div class="sm:col-span-2">
+            <div>
               <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email Alert</dt>
-              <dd class="mt-1">
+              <dd class="mt-1.5">
                 <?php if (!empty($entry['notified_at'])): ?>
                   <span class="text-emerald-700 font-medium">Emailed <?= e(date('M j, Y g:i a', strtotime($entry['notified_at']))); ?></span>
                 <?php elseif (!empty($entry['notification_error'])): ?>
@@ -263,9 +285,9 @@ require_once __DIR__ . '/../../../templates/dashboard/header.php';
               </dd>
             </div>
             <?php if (!empty($entry['resolved_at'])): ?>
-              <div class="sm:col-span-2">
+              <div>
                 <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Closed At</dt>
-                <dd class="mt-1 text-emerald-700 font-medium"><?= e(date('M j, Y g:i a', strtotime($entry['resolved_at']))); ?></dd>
+                <dd class="mt-1.5 text-emerald-700 font-medium"><?= e(date('M j, Y g:i a', strtotime($entry['resolved_at']))); ?></dd>
               </div>
             <?php endif; ?>
           <?php endif; ?>
