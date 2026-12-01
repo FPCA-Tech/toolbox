@@ -11,8 +11,6 @@ $services = TechLogbookRepository::getServices();
 $allPosts = TechLogbookRepository::getAllPosts();
 $issueStatuses = TechLogbookRepository::getIssueStatuses();
 
-$isAdminLoggedIn = isset($auth) && $auth->isLoggedIn();
-
 $filterLocation = trim((string) ($_GET['location'] ?? ''));
 $filterArea = trim((string) ($_GET['area'] ?? ''));
 $filterOutcome = trim((string) ($_GET['outcome'] ?? ''));
@@ -90,15 +88,6 @@ $buildPageUrl = static function (int $targetPage) use ($filterLocation, $filterA
         <a href="/logbook/" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3.5 py-1.5 rounded-lg transition">
           <span>+ New Log Entry</span>
         </a>
-        <?php if ($isAdminLoggedIn): ?>
-          <a href="/tools/logbook/?tab=logs" class="text-slate-300 hover:text-white transition font-medium">
-            Manage in Toolbox &rarr;
-          </a>
-        <?php else: ?>
-          <a href="/tools/logbook/?tab=logs" class="text-slate-400 hover:text-white transition font-medium">
-            Tech Director Login &rarr;
-          </a>
-        <?php endif; ?>
       </div>
     </div>
   </header>
