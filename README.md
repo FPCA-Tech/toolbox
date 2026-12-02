@@ -1,14 +1,15 @@
-# FPCAllentown Tech Toolbox
+# FPCAllentown Tech Toolbox (Laravel)
 
-A collection of web tools for the First Presbyterian Church Allentown (FPCA) Tech Team and church staff.
+A Laravel web application for the First Presbyterian Church Allentown (FPCA) Tech Team and church staff.
 
 ## Stack & Requirements
 
-- **PHP 8.2+** with `pdo_mysql`, `mbstring`, `openssl`, `json`, and `session`
-- **MySQL / MariaDB** (PDO with native prepared statements)
-- **Composer** (`vlucas/phpdotenv`)
-- **Frontend:** Tailwind CSS (CDN) and vanilla JavaScript
-- **Web Document Root:** `public/` (timezone locked to `America/New_York`)
+- **PHP 8.3+** with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `json`, `tokenizer`, and `session`
+- **Laravel 13**
+- **MySQL / MariaDB** (or SQLite for local development & testing)
+- **Vite + Tailwind CSS v4** (compiled frontend assets)
+- **Timezone:** `America/New_York` (configured via `APP_TIMEZONE`)
+- **Web Document Root:** `public/`
 
 ---
 
@@ -18,35 +19,31 @@ A collection of web tools for the First Presbyterian Church Allentown (FPCA) Tec
 
 A public-facing logbook for volunteers, pastors, and staff paired with an authenticated issue tracker for the Tech Director.
 
-- **Public Logbook Form (`/logbook/`):** No login required. Supports:
+- **Public Logbook Form (`/logbook`):** No login required. Supports:
   - **Locations & Roles:**
     - **Fellowship Hall** (*Contemporary Service & Rehearsal*): `Audio`, `Lighting`, `Slides`, `Livestream`, `General / Overall Worship`
     - **Sanctuary** (*Traditional Service*): `Audio`, `Slides`, `Livestream`, `General / Overall Worship`
     - **Chapel** (*Arabic, Chin/Burmese & Small Services*): `Audio`, `Livestream`, `General / Overall Worship`
-  - **Outcome & Issue Flagging:** Rate how the service/rehearsal went (`Went Well` / `Had Issues`), optionally flag an issue (`Low`, `Normal`, `Urgent`), and automatically send a `multipart/alternative` email alert.
+  - **Outcome & Issue Flagging:** Rate how the service/rehearsal went (`Went Well` / `Had Issues`), optionally flag an issue (`Low`, `Normal`, `Urgent`), and automatically send a `multipart/alternative` email alert via Laravel Mail.
   - **Sidebar Tabs:** Defaults to **Recent Entries** (last 2 weeks, up to 25) alongside **Active Issues** (`Open` and `In Progress`).
-- **Public Logbook History (`/logbook/history.php`):** Read-only, paginated archive filterable by Location, Role, Outcome, Flagged Issues Only, and keyword search.
-- **Public Single-Entry View (`/logbook/view.php?id=<id>`):** Streamlined read-only detail card (private admin notes stay hidden unless explicitly shared).
-- **Admin Issue Tracker & Log Manager (`/tools/logbook/` & `/tools/logbook/view.php?id=<id>`):** Behind toolbox authentication (`REQUIRE_AUTH = true`). Manage issue statuses (`Open`, `In Progress`, `Resolved`, `Dismissed`), priorities, resolution notes (with optional public visibility), promote unflagged logs to issues, delete entries, copy the volunteer link, and send test alert emails.
-
----
+- **Public Logbook History (`/logbook/history`):** Read-only, paginated archive filterable by Location, Role, Outcome, Flagged Issues Only, and keyword search.
+- **Public Single-Entry View (`/logbook/{id}`):** Streamlined read-only detail card (private admin notes stay hidden unless explicitly shared).
+- **Admin Issue Tracker & Log Manager (`/tools/logbook` & `/tools/logbook/{id}`):** Behind authentication (`auth` middleware). Manage issue statuses (`Open`, `In Progress`, `Resolved`, `Dismissed`), priorities, resolution notes (with optional public visibility), promote unflagged logs to issues, delete entries, copy the volunteer link, and send test alert emails.
 
 ### 2. Link Redirect Manager & Public Redirector
 
 Time-scheduled shortlinks for livestreams, announcements, and PDF bulletins.
 
-- **Admin Manager (`/tools/links/`):** Behind toolbox authentication. Schedule links by slug (`livestream`, `arabic-livestream`, `announcements`) and go-live timestamp (`America/New_York`) using a YouTube Video ID (auto-builds an autoplay embed URL), destination URL, or PDF upload (`public/uploads/`).
-- **Public Redirect Endpoint (`/redirect/<slug>`):** Resolves the latest active entry (`active_at <= NOW()`) with `no-store` caching headers and a `302` redirect (falls back to `https://fpcallentown.org/`).
-
----
+- **Admin Manager (`/tools/links`):** Behind authentication. Schedule links by slug (`livestream`, `arabic-livestream`, `announcements`) and go-live timestamp (`America/New_York`) using a YouTube Video ID (auto-builds an autoplay embed URL), destination URL, or PDF upload (`public/uploads/`).
+- **Public Redirect Endpoint (`/redirect/{slug}`):** Resolves the latest active entry (`active_at <= NOW()`) with `no-store` caching headers and a `302` redirect (falls back to `REDIRECT_FALLBACK_URL`, default `https://fpcallentown.org/`).
 
 ### 3. Recent Worship Services Embed Gallery
 
-Publicly embeddable, responsive sermon video gallery (`/embed/recent-worship-services/`) synced from a YouTube playlist with filters for Preacher, Worship Type, and Upcoming Services.
+Publicly embeddable, responsive sermon video gallery (`/embed/recent-worship-services`) synced from a YouTube playlist with filters for Preacher, Worship Type, and Upcoming Services.
 
-#### Supported YouTube Description/Tag Metadata
+#### Supported YouTube Tags
 
-```markdown
+```text
 worshipType:Traditional
 worshipType:Contemporary
 worshipType:Arabic
@@ -64,43 +61,68 @@ preacher:Elias Hazim
 preacher:Abraham Pa Cawi
 ```
 
----
-
 ### 4. Realm / Mailchimp Phone Sanitizer
 
-Standalone CSV utility (`/mailchimp/sanitize-realm-export.php`) that locates the phone column (`mobile number`, `primary phone`, `phone`, `phone number`, `cell phone`), strips UTF-8 BOMs, normalizes US numbers to E.164 (`+1XXXXXXXXXX`), and downloads the sanitized CSV.
+Standalone CSV utility (`/mailchimp/sanitize-realm-export`) that locates the phone column (`mobile number`, `primary phone`, `phone`, `phone number`, `cell phone`), strips UTF-8 BOMs, normalizes US numbers to E.164 (`+1XXXXXXXXXX`), and downloads the sanitized CSV.
+
+### Legacy URL Compatibility
+
+Legacy `.php` URLs (`/login.php`, `/logbook/history.php`, `/logbook/view.php?id=...`, `/tools/logbook/view.php?id=...`, `/mailchimp/sanitize-realm-export.php`) automatically redirect (`301`) to their clean Laravel equivalents so existing bookmarks, QR codes, and alert emails continue working.
 
 ---
 
-## Setup & Configuration
+## Setup & Installation
 
-1. **Install Composer dependencies:**
+1. **Install dependencies:**
    ```bash
    composer install
+   npm install
+   npm run build
    ```
 
 2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your values:
-   - **Database:** `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`
-   - **YouTube Sync:** `YT_API_KEY`, `YT_PLAYLIST`, `CACHE_TIME` (default `3600` seconds)
-   - **App URL & Logbook Email Alerts:** `APP_URL`, `LOGBOOK_NOTIFY_EMAIL` (comma-separated), `MAIL_FROM`, `MAIL_FROM_NAME`
-   - **Optional SMTP:** `SMTP_HOST`, `SMTP_PORT` (`587` for `tls` or `465` for `ssl`), `SMTP_USER`, `SMTP_PASS`, `SMTP_ENCRYPTION` (leave `SMTP_HOST` blank to fall back to PHP `mail()`)
+   Copy `.env.example` to `.env`, generate an app key, and configure your database, mail, and YouTube credentials:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-3. **Database Tables:**
-   - The `tech_logs` table is auto-created on first use if the DB user has `CREATE` privileges, or can be imported manually from [database/tech_logbook.sql](database/tech_logbook.sql).
-   - Existing toolbox tables: `users`, `redirect_links`, `youtube_worship_services`, `site_settings`.
+3. **Run database migrations:**
+   ```bash
+   php artisan migrate
+   ```
+
+4. **Create an admin user:**
+   ```bash
+   php artisan toolbox:create-user admin --name="Tech Director" --email="tech@fpca.tech"
+   ```
 
 ---
 
-## Scheduled Cron Jobs (CLI Only)
+## Scheduled Tasks & Artisan Commands
 
-Both scripts enforce `PHP_SAPI === 'cli'` and should be run via cron:
+Instead of separate cron scripts, configure a single Laravel scheduler cron entry on your server:
 
-- **Sync YouTube Worship Services** (respects `CACHE_TIME` guard and file lock in `storage/`):
+```cron
+* * * * * cd /path/to/toolbox && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Scheduled tasks defined in `routes/console.php`:
+- **Sync YouTube Worship Services** (hourly, respects `CACHE_TIME` cooldown unless `--force` is passed):
   ```bash
-  php /path/to/toolbox/cron/youtube_worship_services_sync.php
+  php artisan youtube:sync-worship-services
+  php artisan youtube:sync-worship-services --force
   ```
-- **Purge Expired Redirect Links & Uploaded PDFs** (removes records older than 14 days while preserving each slug's active live link):
+- **Purge Expired Redirect Links & Uploaded PDFs** (daily at 3:00 AM, removes records older than 14 days while preserving each slug's active live link):
   ```bash
-  php /path/to/toolbox/cron/purge_expired_links.php
+  php artisan links:purge-expired
+  php artisan links:purge-expired --days=14 --dry-run
   ```
+
+---
+
+## Running Tests
+
+```bash
+php artisan test
+```

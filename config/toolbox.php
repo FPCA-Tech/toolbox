@@ -1,0 +1,156 @@
+<?php
+
+return [
+    'version' => '2.0.0',
+
+    'tools' => [
+        'recent-worship-services' => [
+            'name' => 'Recent Worship Services',
+            'route' => 'embed.worship-services',
+            'path' => '/embed/recent-worship-services',
+            'desc' => 'View the embed page for recent worship services. This page is publically shareable.',
+            'target' => '_blank',
+            'icon' => '⛪',
+        ],
+        'links' => [
+            'name' => 'Link Redirect Manager',
+            'route' => 'admin.links.index',
+            'path' => '/tools/links',
+            'desc' => 'Schedule redirect links for things like Youtube Embeds, recurring newsletter links, etc.',
+            'target' => '_self',
+            'icon' => '🔗',
+        ],
+        'logbook' => [
+            'name' => 'Tech Team Logbook',
+            'route' => 'admin.logbook.index',
+            'path' => '/tools/logbook',
+            'desc' => 'Review service & rehearsal notes from volunteers and track flagged tech issues.',
+            'target' => '_self',
+            'icon' => '📋',
+        ],
+    ],
+
+    'redirect' => [
+        'fallback_url' => env('REDIRECT_FALLBACK_URL', 'https://fpcallentown.org/'),
+        'retention_days' => (int) env('REDIRECT_RETENTION_DAYS', 14),
+        'allowed_slugs' => [
+            'livestream' => 'English Livestream',
+            'arabic-livestream' => 'Arabic Livestream',
+            'announcements' => 'Announcements',
+        ],
+        'livestream_slugs' => [
+            'livestream',
+            'arabic-livestream',
+        ],
+    ],
+
+    'youtube' => [
+        'api_key' => env('YT_API_KEY', ''),
+        'playlist_id' => env('YT_PLAYLIST', ''),
+        'cache_time' => (int) env('CACHE_TIME', 3600),
+        'http_timeout' => 15,
+    ],
+
+    'logbook' => [
+        'notify_email' => env('LOGBOOK_NOTIFY_EMAIL', ''),
+
+        'services' => [
+            'fellowship_hall' => [
+                'label' => 'Fellowship Hall',
+                'short_label' => 'Fellowship Hall',
+                'description' => 'Contemporary Service & Rehearsal',
+                'badge_classes' => 'bg-blue-50 text-blue-700 border-blue-200',
+                'posts' => [
+                    'audio' => 'Audio',
+                    'lighting' => 'Lighting',
+                    'slides' => 'Slides',
+                    'livestream' => 'Livestream',
+                    'general' => 'General / Overall Worship',
+                ],
+            ],
+            'sanctuary' => [
+                'label' => 'Sanctuary',
+                'short_label' => 'Sanctuary',
+                'description' => 'Traditional Service',
+                'badge_classes' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                'posts' => [
+                    'audio' => 'Audio',
+                    'slides' => 'Slides',
+                    'livestream' => 'Livestream',
+                    'general' => 'General / Overall Worship',
+                ],
+            ],
+            'chapel' => [
+                'label' => 'Chapel',
+                'short_label' => 'Chapel',
+                'description' => 'Arabic, Chin/Burmese & Small Services',
+                'badge_classes' => 'bg-teal-50 text-teal-700 border-teal-200',
+                'posts' => [
+                    'audio' => 'Audio',
+                    'livestream' => 'Livestream',
+                    'general' => 'General / Overall Worship',
+                ],
+            ],
+        ],
+
+        'service_aliases' => [
+            'fellowship_sunday' => 'fellowship_hall',
+            'fellowship_thursday' => 'fellowship_hall',
+            'sanctuary_sunday' => 'sanctuary',
+        ],
+
+        'service_groups' => [
+            'fellowship_hall' => ['fellowship_hall', 'fellowship_sunday', 'fellowship_thursday'],
+            'sanctuary' => ['sanctuary', 'sanctuary_sunday'],
+        ],
+
+        'posts' => [
+            'audio' => 'Audio',
+            'lighting' => 'Lighting',
+            'slides' => 'Slides',
+            'livestream' => 'Livestream',
+            'general' => 'General / Overall Worship',
+        ],
+
+        'severities' => [
+            'low' => 'Low',
+            'normal' => 'Normal',
+            'urgent' => 'Urgent',
+        ],
+
+        'severity_badges' => [
+            'urgent' => 'bg-red-100 text-red-800',
+            'low' => 'bg-slate-100 text-slate-600',
+            'normal' => 'bg-orange-50 text-orange-700',
+        ],
+
+        'issue_statuses' => [
+            'open' => 'Open',
+            'in_progress' => 'In Progress',
+            'resolved' => 'Resolved',
+            'dismissed' => 'Dismissed',
+        ],
+
+        'status_badges' => [
+            'open' => 'bg-amber-100 text-amber-800',
+            'in_progress' => 'bg-blue-100 text-blue-800',
+            'resolved' => 'bg-emerald-100 text-emerald-800',
+            'dismissed' => 'bg-slate-200 text-slate-600',
+        ],
+
+        'outcomes' => [
+            'good' => [
+                'label' => '👍 Went Well',
+                'plain_label' => 'Went Well',
+                'badge_classes' => 'bg-emerald-100 text-emerald-800',
+                'text_class' => 'text-emerald-600',
+            ],
+            'bad' => [
+                'label' => '⚠️ Had Issues',
+                'plain_label' => 'Had Issues',
+                'badge_classes' => 'bg-rose-100 text-rose-800',
+                'text_class' => 'text-rose-600',
+            ],
+        ],
+    ],
+];

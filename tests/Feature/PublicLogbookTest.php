@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\TechIssueFlaggedMail;
+use App\Models\TechLog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class PublicLogbookTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_logbook_renders_without_authentication(): void
+    {
+        TechLog::factory()->create([
+            'service_key' => 'fellowship_hall',
+            'volunteer_name' => 'Alex M.',
+            'notes' => 'Everything sounded crisp today.',
+        ]);
+
+        TechLog::factory()->flagged('urgent', 'open')->create([
+            'issue_summary' => 'Handheld Mic 2 battery clip broken',
+        ]);
+
+        $this->get('/logbook')
+            ->assertOk()
+            ->assertSee('Log a Service or Rehearsal')
+            ->assertSee('Everything sounded crisp today.')
+            ->assertSee('Handheld Mic 2 battery clip broken');
+    }
+
+    public function test_volunteer_can_submit_normal_log_entry(): void
+    {
+        Mail::fake();
+
+        $response = $this->post('/logbook', [
+            'service_key' => 'sanctuary',
+            'tech_post' => 'audio',
+            'service_date' => now()->toDateString(),
+            'volunteer_name' => 'Jamie K.',
+            'outcome' => 'good',
+            'notes' => 'Smooth traditional service.',
+        ]);
+
+        $response->assertRedirect(route('logbook.index'));
+        $response->assertSessionHas('submitted', true);
+        $response->assertSessionHas('flagged', false);
+
+        $this->assertDatabaseHas('tech_logs', [
+            'service_key' => 'sanctuary',
+            'tech_post' => 'audio',
+            'volunteer_name' => 'Jamie K.',
+            'outcome' => 'good',
+            'is_issue' => false,
+            'issue_status' => null,
+        ]);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_flagged_issue_sends_email_and_auto_summarizes_notes(): void
+    {
+        Mail::fake();
+        config(['toolbox.logbook.notify_email' => 'director@fpca.tech, backup@fpca.tech']);
+
+        $response = $this->post('/logbook', [
+            'service_key' => 'fellowship_hall',
+            'tech_post' => 'lighting',
+            'service_date' => now()->toDateString(),
+            'volunteer_name' => 'Sam T.',
+            'outcome' => 'bad',
+            'notes' => "Stage left wash light flickered during worship.\nChecked DMX cable after service.",
+            'is_issue' => '1',
+            'issue_summary' => '',
+            'severity' => 'urgent',
+        ]);
+
+        $response->assertRedirect(route('logbook.index'));
+        $response->assertSessionHas('flagged', true);
+
+        $log = TechLog::firstOrFail();
+        $this->assertTrue($log->is_issue);
+        $this->assertSame('open', $log->issue_status);
+        $this->assertSame('urgent', $log->severity);
+        $this->assertSame('Stage left wash light flickered during worship.', $log->issue_summary);
+        $this->assertNotNull($log->notified_at);
+        $this->assertNull($log->notification_error);
+
+        Mail::assertSent(TechIssueFlaggedMail::class, function (TechIssueFlaggedMail $mail) use ($log): bool {
+            return $mail->log->id === $log->id
+                && $mail->hasTo('director@fpca.tech')
+                && $mail->hasTo('backup@fpca.tech');
+        });
+    }
+
+    public function test_invalid_role_for_location_is_rejected(): void
+    {
+        $this->from('/logbook')
+            ->post('/logbook', [
+                'service_key' => 'sanctuary',
+                'tech_post' => 'lighting', // Only valid in fellowship_hall
+                'service_date' => now()->toDateString(),
+                'volunteer_name' => 'Sam T.',
+                'outcome' => 'good',
+                'notes' => 'Test note',
+            ])
+            ->assertRedirect('/logbook')
+            ->assertSessionHasErrors('tech_post');
+
+        $this->assertDatabaseCount('tech_logs', 0);
+    }
+
+    public function test_honeypot_silently_discards_spam_submissions(): void
+    {
+        Mail::fake();
+
+        $this->post('/logbook', [
+            'website' => 'https://spam.example.com',
+            'service_key' => 'fellowship_hall',
+            'tech_post' => 'audio',
+            'service_date' => now()->toDateString(),
+            'volunteer_name' => 'Bot',
+            'outcome' => 'bad',
+            'notes' => 'Buy cheap stuff',
+            'is_issue' => '1',
+        ])->assertRedirect(route('logbook.index'));
+
+        $this->assertDatabaseCount('tech_logs', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_public_history_supports_legacy_service_aliases_and_hides_private_admin_notes(): void
+    {
+        TechLog::factory()->create([
+            'service_key' => 'fellowship_sunday', // Legacy alias for fellowship_hall
+            'volunteer_name' => 'Legacy User',
+            'notes' => 'Legacy entry note',
+            'admin_notes' => 'TOP_SECRET_PRIVATE_NOTE',
+            'show_admin_notes_public' => false,
+        ]);
+
+        TechLog::factory()->create([
+            'service_key' => 'chapel',
+            'volunteer_name' => 'Chapel User',
+            'notes' => 'Chapel entry note',
+            'admin_notes' => 'PUBLIC_VISIBLE_DIRECTOR_NOTE',
+            'show_admin_notes_public' => true,
+        ]);
+
+        // Filtering by fellowship_hall must include fellowship_sunday legacy records.
+        $this->get('/logbook/history?location=fellowship_hall')
+            ->assertOk()
+            ->assertSee('Legacy entry note')
+            ->assertDontSee('Chapel entry note')
+            ->assertDontSee('TOP_SECRET_PRIVATE_NOTE');
+
+        // Public search must NOT match private admin_notes.
+        $this->get('/logbook/history?q=TOP_SECRET_PRIVATE_NOTE')
+            ->assertOk()
+            ->assertDontSee('Legacy entry note');
+
+        // Public search SHOULD match publicly shared admin_notes.
+        $this->get('/logbook/history?q=PUBLIC_VISIBLE_DIRECTOR_NOTE')
+            ->assertOk()
+            ->assertSee('Chapel entry note')
+            ->assertSee('PUBLIC_VISIBLE_DIRECTOR_NOTE');
+    }
+
+    public function test_public_single_entry_view_hides_private_notes_and_handles_404(): void
+    {
+        $privateEntry = TechLog::factory()->create([
+            'admin_notes' => 'Private internal troubleshooting note',
+            'show_admin_notes_public' => false,
+        ]);
+
+        $this->get("/logbook/{$privateEntry->id}")
+            ->assertOk()
+            ->assertSee($privateEntry->notes)
+            ->assertDontSee('Private internal troubleshooting note');
+
+        $this->get('/logbook/999999')
+            ->assertNotFound()
+            ->assertSee('Logbook entry not found');
+    }
+
+    public function test_legacy_logbook_php_urls_redirect(): void
+    {
+        $entry = TechLog::factory()->create();
+
+        $this->get('/logbook/history.php?location=sanctuary')
+            ->assertRedirect('/logbook/history?location=sanctuary');
+
+        $this->get("/logbook/view.php?id={$entry->id}&from=history")
+            ->assertRedirect("/logbook/{$entry->id}?from=history");
+    }
+}
