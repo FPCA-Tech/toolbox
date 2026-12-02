@@ -4,7 +4,7 @@
   $editorLabel = $label ?? 'Tech Director Notes / Resolution';
 @endphp
 
-<div data-markdown-editor data-preview-url="{{ route('admin.logbook.preview-markdown') }}" data-csrf-token="{{ csrf_token() }}" class="space-y-1.5">
+<div data-markdown-editor class="space-y-1.5">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
       {{ $editorLabel }}
