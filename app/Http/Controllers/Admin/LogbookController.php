@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureLogbookAccess;
 use App\Http\Requests\UpdateIssueRequest;
 use App\Models\TechLog;
 use App\Services\LogbookNotifier;
+use App\Services\MarkdownRenderer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -66,6 +69,11 @@ class LogbookController extends Controller
             'q' => $filterSearch !== '' ? $filterSearch : null,
         ], static fn ($value): bool => $value !== null && $value !== '');
 
+        $accessCode = EnsureLogbookAccess::configuredCode();
+        $publicLogbookUrl = $accessCode !== ''
+            ? route('logbook.index', ['pin' => $accessCode])
+            : route('logbook.index');
+
         return view('admin.logbook.index', [
             'services' => TechLog::services(),
             'allPosts' => TechLog::allPosts(),
@@ -83,7 +91,8 @@ class LogbookController extends Controller
             'activeTotal' => $stats['open_count'] + $stats['in_progress_count'],
             'rows' => $rows,
             'dbLoadError' => $dbLoadError,
-            'publicLogbookUrl' => route('logbook.index'),
+            'publicLogbookUrl' => $publicLogbookUrl,
+            'pinProtectionEnabled' => $accessCode !== '',
             'mailerConfigured' => $notifier->isConfigured(),
             'transportSummary' => $notifier->getTransportSummary(),
         ]);
@@ -114,11 +123,20 @@ class LogbookController extends Controller
 
         $status = ($entry === null && $dbLoadError === '') ? 404 : 200;
 
+        $accessCode = EnsureLogbookAccess::configuredCode();
+        $publicEntryUrl = $entry !== null
+            ? route('logbook.show', array_filter([
+                'techLog' => $entry->id,
+                'pin' => $accessCode !== '' ? $accessCode : null,
+            ]))
+            : null;
+
         return response()->view('admin.logbook.show', [
             'entry' => $entry,
             'from' => $from,
             'backUrl' => $backUrl,
             'backLabel' => $backLabel,
+            'publicEntryUrl' => $publicEntryUrl,
             'dbLoadError' => $dbLoadError,
             'severities' => TechLog::severities(),
             'issueStatuses' => TechLog::issueStatuses(),
@@ -202,6 +220,19 @@ class LogbookController extends Controller
         return redirect()
             ->route('admin.logbook.index', $this->extractFilterParams($request))
             ->with('status', 'Entry deleted.');
+    }
+
+    public function previewMarkdown(Request $request, MarkdownRenderer $markdown): JsonResponse
+    {
+        $validated = $request->validate([
+            'markdown' => ['nullable', 'string', 'max:65535'],
+        ]);
+
+        $rendered = $markdown->toHtml($validated['markdown'] ?? null);
+
+        return response()->json([
+            'html' => $rendered?->toHtml() ?? '',
+        ]);
     }
 
     public function sendTestEmail(Request $request, LogbookNotifier $notifier): RedirectResponse

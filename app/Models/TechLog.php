@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Services\MarkdownRenderer;
 use Database\Factories\TechLogFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\HtmlString;
 
 class TechLog extends Model
 {
@@ -246,6 +248,16 @@ class TechLog extends Model
     public function getPublicAdminNotesAttribute(): ?string
     {
         return $this->show_admin_notes_public ? $this->admin_notes : null;
+    }
+
+    public function getRenderedAdminNotesAttribute(): ?HtmlString
+    {
+        return app(MarkdownRenderer::class)->toHtml($this->admin_notes);
+    }
+
+    public function getRenderedPublicAdminNotesAttribute(): ?HtmlString
+    {
+        return app(MarkdownRenderer::class)->toHtml($this->public_admin_notes);
     }
 
     public function getDisplayTitleAttribute(): string

@@ -129,10 +129,10 @@
 
             <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ $entry->notes }}</p>
 
-            @if ($entry->public_admin_notes)
+            @if ($entry->rendered_public_admin_notes)
               <div class="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                <span class="font-bold">Tech Director Note:</span>
-                {!! nl2br(e($entry->public_admin_notes)) !!}
+                <div class="font-bold mb-1">Tech Director Note</div>
+                <div class="markdown-content markdown-content--callout">{{ $entry->rendered_public_admin_notes }}</div>
               </div>
             @endif
 
