@@ -8,6 +8,7 @@ use App\Http\Controllers\LogbookController;
 use App\Http\Controllers\MailchimpSanitizerController;
 use App\Http\Controllers\RedirectResolverController;
 use App\Http\Controllers\WorshipServicesGalleryController;
+use App\Http\Middleware\EnsureLogbookAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,7 @@ Route::middleware('auth')->group(function (): void {
     // Tech Team Logbook & Issue Tracker (Admin)
     Route::get('/tools/logbook', [AdminLogbookController::class, 'index'])->name('admin.logbook.index');
     Route::post('/tools/logbook/test-email', [AdminLogbookController::class, 'sendTestEmail'])->name('admin.logbook.test-email');
+    Route::post('/tools/logbook/preview-markdown', [AdminLogbookController::class, 'previewMarkdown'])->name('admin.logbook.preview-markdown');
     Route::get('/tools/logbook/{techLog}', [AdminLogbookController::class, 'show'])
         ->whereNumber('techLog')
         ->name('admin.logbook.show');
@@ -70,12 +72,20 @@ Route::middleware('auth')->group(function (): void {
 // -------------------------------------------------------------------------
 // Public Tech Team Logbook
 // -------------------------------------------------------------------------
-Route::get('/logbook', [LogbookController::class, 'index'])->name('logbook.index');
-Route::post('/logbook', [LogbookController::class, 'store'])->name('logbook.store');
-Route::get('/logbook/history', [LogbookController::class, 'history'])->name('logbook.history');
-Route::get('/logbook/{techLog}', [LogbookController::class, 'show'])
-    ->whereNumber('techLog')
-    ->name('logbook.show');
+Route::post('/logbook/unlock', [LogbookController::class, 'unlock'])
+    ->middleware('throttle:logbook-unlock')
+    ->name('logbook.unlock');
+
+Route::middleware(EnsureLogbookAccess::class)->group(function (): void {
+    Route::get('/logbook', [LogbookController::class, 'index'])->name('logbook.index');
+    Route::post('/logbook', [LogbookController::class, 'store'])
+        ->middleware('throttle:logbook-submit')
+        ->name('logbook.store');
+    Route::get('/logbook/history', [LogbookController::class, 'history'])->name('logbook.history');
+    Route::get('/logbook/{techLog}', [LogbookController::class, 'show'])
+        ->whereNumber('techLog')
+        ->name('logbook.show');
+});
 
 // -------------------------------------------------------------------------
 // Public Redirect Shortlink Resolver
@@ -116,6 +126,8 @@ Route::get('/logbook/view.php', function (Request $request) {
     return redirect()->route('logbook.show', array_filter([
         'techLog' => $id,
         'from' => $request->query('from'),
+        'pin' => $request->query('pin'),
+        'code' => $request->query('code'),
     ]), 301);
 });
 

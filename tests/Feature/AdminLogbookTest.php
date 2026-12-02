@@ -123,4 +123,60 @@ class AdminLogbookTest extends TestCase
             ->get("/tools/logbook/view.php?id={$log->id}&from=issues")
             ->assertRedirect("/tools/logbook/{$log->id}?from=issues");
     }
+
+    public function test_admin_can_save_and_view_markdown_resolution_notes(): void
+    {
+        $admin = User::factory()->create();
+        $issue = TechLog::factory()->flagged('urgent', 'open')->create([
+            'issue_summary' => 'Wireless mic dropout',
+        ]);
+
+        $markdown = "### Fix Applied\n\n- [x] Replaced **XLR** cable on `Ch 2`\n- Verified signal strength";
+
+        $this->actingAs($admin)
+            ->patch("/tools/logbook/{$issue->id}", [
+                'issue_status' => 'resolved',
+                'severity' => 'normal',
+                'issue_summary' => 'Wireless mic dropout',
+                'admin_notes' => $markdown,
+                'show_admin_notes_public' => '1',
+                'return_to' => 'show',
+            ])
+            ->assertRedirect(route('admin.logbook.show', ['techLog' => $issue->id]));
+
+        $this->actingAs($admin)
+            ->get("/tools/logbook/{$issue->id}")
+            ->assertOk()
+            ->assertSee('<h3>Fix Applied</h3>', false)
+            ->assertSee('<strong>XLR</strong>', false)
+            ->assertSee('<code>Ch 2</code>', false)
+            ->assertSee('Visible on Public Logbook');
+
+        $this->actingAs($admin)
+            ->get('/tools/logbook?tab=issues&status=resolved')
+            ->assertOk()
+            ->assertSee('<h3>Fix Applied</h3>', false)
+            ->assertSee('<strong>XLR</strong>', false)
+            ->assertSee('<code>Ch 2</code>', false);
+    }
+
+    public function test_admin_markdown_preview_endpoint_renders_sanitized_html_and_requires_auth(): void
+    {
+        $this->post('/tools/logbook/preview-markdown', [
+            'markdown' => '**Hello**',
+        ])->assertRedirect('/login');
+
+        $admin = User::factory()->create();
+
+        $response = $this->actingAs($admin)
+            ->postJson('/tools/logbook/preview-markdown', [
+                'markdown' => "**Resolved** via `reboot`\n<script>alert(1)</script>",
+            ])
+            ->assertOk();
+
+        $html = (string) $response->json('html');
+        $this->assertStringContainsString('<strong>Resolved</strong>', $html);
+        $this->assertStringContainsString('<code>reboot</code>', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+    }
 }

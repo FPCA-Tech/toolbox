@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LogbookController;
 use App\Mail\TechIssueFlaggedMail;
 use App\Models\TechLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +37,7 @@ class PublicLogbookTest extends TestCase
         Mail::fake();
 
         $response = $this->post('/logbook', [
+            '_form_token' => LogbookController::generateFormToken(now()->subSeconds(10)->timestamp),
             'service_key' => 'sanctuary',
             'tech_post' => 'audio',
             'service_date' => now()->toDateString(),
@@ -66,6 +68,7 @@ class PublicLogbookTest extends TestCase
         config(['toolbox.logbook.notify_email' => 'director@fpca.tech, backup@fpca.tech']);
 
         $response = $this->post('/logbook', [
+            '_form_token' => LogbookController::generateFormToken(now()->subSeconds(10)->timestamp),
             'service_key' => 'fellowship_hall',
             'tech_post' => 'lighting',
             'service_date' => now()->toDateString(),
@@ -99,6 +102,7 @@ class PublicLogbookTest extends TestCase
     {
         $this->from('/logbook')
             ->post('/logbook', [
+                '_form_token' => LogbookController::generateFormToken(now()->subSeconds(10)->timestamp),
                 'service_key' => 'sanctuary',
                 'tech_post' => 'lighting', // Only valid in fellowship_hall
                 'service_date' => now()->toDateString(),
@@ -194,5 +198,24 @@ class PublicLogbookTest extends TestCase
 
         $this->get("/logbook/view.php?id={$entry->id}&from=history")
             ->assertRedirect("/logbook/{$entry->id}?from=history");
+    }
+
+    public function test_public_views_render_markdown_for_public_admin_notes_and_escape_html(): void
+    {
+        $entry = TechLog::factory()->flagged('normal', 'open')->create([
+            'service_date' => now()->toDateString(),
+            'issue_summary' => 'Stage monitor hum',
+            'admin_notes' => "**Fixed** with new `DI box`.\n\n- Tested at soundcheck\n<script>alert(1)</script>",
+            'show_admin_notes_public' => true,
+        ]);
+
+        foreach (['/logbook', '/logbook/history', "/logbook/{$entry->id}"] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('<strong>Fixed</strong>', false)
+                ->assertSee('<code>DI box</code>', false)
+                ->assertSee('<li>Tested at soundcheck', false)
+                ->assertDontSee('<script>alert(1)</script>', false);
+        }
     }
 }
