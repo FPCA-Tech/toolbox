@@ -165,11 +165,17 @@ class PublicLogbookTest extends TestCase
             ->assertOk()
             ->assertDontSee('Legacy entry note');
 
-        // Public search SHOULD match publicly shared admin_notes.
+        // Public search SHOULD match publicly shared admin_notes, linking to full entry instead of showing full text inline.
         $this->get('/logbook/history?q=PUBLIC_VISIBLE_DIRECTOR_NOTE')
             ->assertOk()
             ->assertSee('Chapel entry note')
-            ->assertSee('PUBLIC_VISIBLE_DIRECTOR_NOTE');
+            ->assertSee('Tech Director note available');
+
+        $this->get('/logbook/history?location=chapel')
+            ->assertOk()
+            ->assertSee('Chapel entry note')
+            ->assertSee('Tech Director note available')
+            ->assertDontSee('PUBLIC_VISIBLE_DIRECTOR_NOTE');
     }
 
     public function test_public_single_entry_view_hides_private_notes_and_handles_404(): void
@@ -209,13 +215,21 @@ class PublicLogbookTest extends TestCase
             'show_admin_notes_public' => true,
         ]);
 
-        foreach (['/logbook', '/logbook/history', "/logbook/{$entry->id}"] as $url) {
-            $this->get($url)
+        // Sidebar and history previews link to full page instead of showing full resolution notes inline.
+        foreach (['/logbook', '/logbook/history'] as $listUrl) {
+            $this->get($listUrl)
                 ->assertOk()
-                ->assertSee('<strong>Fixed</strong>', false)
-                ->assertSee('<code>DI box</code>', false)
-                ->assertSee('<li>Tested at soundcheck', false)
-                ->assertDontSee('<script>alert(1)</script>', false);
+                ->assertSee('Tech Director note available')
+                ->assertDontSee('<strong>Fixed</strong>', false)
+                ->assertDontSee('<code>DI box</code>', false);
         }
+
+        // Full entry view renders Markdown nicely and escapes raw HTML.
+        $this->get("/logbook/{$entry->id}")
+            ->assertOk()
+            ->assertSee('<strong>Fixed</strong>', false)
+            ->assertSee('<code>DI box</code>', false)
+            ->assertSee('<li>Tested at soundcheck', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
     }
 }
