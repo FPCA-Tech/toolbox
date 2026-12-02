@@ -1,3 +1,5 @@
+import { renderMarkdownToHtml } from './markdown-preview';
+
 window.toggleSidebar = function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
     const content = document.getElementById('main-content');
@@ -127,60 +129,17 @@ function applyMarkdownAction(textarea, action) {
     textarea.focus();
 }
 
-async function renderMarkdownPreview(editor) {
+function renderMarkdownPreview(editor) {
     const textarea = editor.querySelector('[data-markdown-textarea]');
     const previewPane = editor.querySelector('[data-markdown-preview]');
     if (!textarea || !previewPane) {
         return;
     }
 
-    const markdown = textarea.value;
-    if (markdown.trim() === '') {
-        previewPane.innerHTML = '<p class="text-slate-400 italic text-xs">Nothing to preview yet. Write some notes in Markdown first.</p>';
-        return;
-    }
-
-    const previewUrl = editor.dataset.previewUrl;
-    const csrfToken = editor.dataset.csrfToken;
-    if (!previewUrl || !csrfToken) {
-        return;
-    }
-
-    const requestId = String((Number(editor.dataset.previewSeq || '0') + 1));
-    editor.dataset.previewSeq = requestId;
-    previewPane.innerHTML = '<p class="text-slate-400 italic text-xs">Rendering preview...</p>';
-
-    try {
-        const response = await fetch(previewUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: JSON.stringify({ markdown }),
-        });
-
-        if (editor.dataset.previewSeq !== requestId) {
-            return;
-        }
-
-        if (!response.ok) {
-            throw new Error(`Preview request failed (${response.status})`);
-        }
-
-        const data = await response.json();
-        previewPane.innerHTML = data.html
-            ? `<div class="markdown-content text-xs sm:text-sm text-slate-800">${data.html}</div>`
-            : '<p class="text-slate-400 italic text-xs">Nothing to preview yet.</p>';
-    } catch (error) {
-        if (editor.dataset.previewSeq !== requestId) {
-            return;
-        }
-        console.error('Markdown preview failed:', error);
-        previewPane.innerHTML = '<p class="text-rose-600 text-xs">Could not render preview right now. Your Markdown will still render when saved.</p>';
-    }
+    const html = renderMarkdownToHtml(textarea.value);
+    previewPane.innerHTML = html
+        ? `<div class="markdown-content text-xs sm:text-sm text-slate-800">${html}</div>`
+        : '<p class="text-slate-400 italic text-xs">Nothing to preview yet. Write some notes in Markdown first.</p>';
 }
 
 function switchMarkdownEditorTab(editor, mode) {
