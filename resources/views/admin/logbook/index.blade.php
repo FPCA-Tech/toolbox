@@ -225,16 +225,17 @@
 
                     <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100">{{ $row->notes }}</p>
 
-                    @if ($row->rendered_admin_notes)
-                      <div class="rounded-lg bg-blue-50/80 border border-blue-200/70 p-3 text-xs sm:text-sm text-blue-950">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-700">Tech Director Notes / Resolution</span>
+                    @if (filled($row->admin_notes))
+                      <a href="{{ route('admin.logbook.show', ['techLog' => $row->id, 'from' => 'issues']) }}"
+                        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200/70 text-xs text-blue-900 transition">
+                        <span class="inline-flex flex-wrap items-center gap-2">
+                          <span class="font-bold text-blue-800">Resolution notes available</span>
                           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide {{ $row->show_admin_notes_public ? 'bg-blue-100 text-blue-800' : 'bg-white/80 text-slate-600 border border-blue-200/70' }}">
                             {{ $row->show_admin_notes_public ? 'Public' : 'Internal Only' }}
                           </span>
-                        </div>
-                        <div class="markdown-content markdown-content--callout">{{ $row->rendered_admin_notes }}</div>
-                      </div>
+                        </span>
+                        <span class="font-semibold text-blue-700 shrink-0">View full note &rarr;</span>
+                      </a>
                     @endif
 
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
