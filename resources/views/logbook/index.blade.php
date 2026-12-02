@@ -287,11 +287,12 @@
 
                   <p class="text-xs text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line">{{ $issue->notes }}</p>
 
-                  @if ($issue->rendered_public_admin_notes)
-                    <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                      <div class="font-bold mb-1">Tech Director Note</div>
-                      <div class="markdown-content markdown-content--callout">{{ $issue->rendered_public_admin_notes }}</div>
-                    </div>
+                  @if (filled($issue->public_admin_notes))
+                    <a href="{{ route('logbook.show', ['techLog' => $issue->id, 'from' => 'index']) }}"
+                      class="mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100/80 border border-blue-100 text-xs text-blue-800 transition">
+                      <span class="font-semibold">Tech Director note available</span>
+                      <span class="font-bold shrink-0">Read &rarr;</span>
+                    </a>
                   @endif
 
                   <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">
@@ -352,11 +353,12 @@
 
                   <p class="text-xs text-slate-700 mt-2.5 leading-relaxed whitespace-pre-line">{{ $entry->notes }}</p>
 
-                  @if ($entry->rendered_public_admin_notes)
-                    <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                      <div class="font-bold mb-1">Tech Director Note</div>
-                      <div class="markdown-content markdown-content--callout">{{ $entry->rendered_public_admin_notes }}</div>
-                    </div>
+                  @if (filled($entry->public_admin_notes))
+                    <a href="{{ route('logbook.show', ['techLog' => $entry->id, 'from' => 'index']) }}"
+                      class="mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100/80 border border-blue-100 text-xs text-blue-800 transition">
+                      <span class="font-semibold">Tech Director note available</span>
+                      <span class="font-bold shrink-0">Read &rarr;</span>
+                    </a>
                   @endif
 
                   <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400">

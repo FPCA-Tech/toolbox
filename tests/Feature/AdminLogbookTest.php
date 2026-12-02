@@ -155,9 +155,9 @@ class AdminLogbookTest extends TestCase
         $this->actingAs($admin)
             ->get('/tools/logbook?tab=issues&status=resolved')
             ->assertOk()
-            ->assertSee('<h3>Fix Applied</h3>', false)
-            ->assertSee('<strong>XLR</strong>', false)
-            ->assertSee('<code>Ch 2</code>', false);
+            ->assertSee('Resolution notes available')
+            ->assertSee('View full note', false)
+            ->assertDontSee('<h3>Fix Applied</h3>', false);
     }
 
     public function test_admin_markdown_preview_endpoint_renders_sanitized_html_and_requires_auth(): void
