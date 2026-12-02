@@ -1,0 +1,123 @@
+<?php
+
+use App\Http\Controllers\Admin\LogbookController as AdminLogbookController;
+use App\Http\Controllers\Admin\RedirectLinkController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LogbookController;
+use App\Http\Controllers\MailchimpSanitizerController;
+use App\Http\Controllers\RedirectResolverController;
+use App\Http\Controllers\WorshipServicesGalleryController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+// -------------------------------------------------------------------------
+// Authentication
+// -------------------------------------------------------------------------
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// -------------------------------------------------------------------------
+// Authenticated Toolbox Dashboard & Admin Tools
+// -------------------------------------------------------------------------
+Route::middleware('auth')->group(function (): void {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Link Redirect Manager
+    Route::get('/tools/links', [RedirectLinkController::class, 'index'])->name('admin.links.index');
+    Route::post('/tools/links', [RedirectLinkController::class, 'store'])->name('admin.links.store');
+    Route::delete('/tools/links/{redirectLink}', [RedirectLinkController::class, 'destroy'])->name('admin.links.destroy');
+
+    // Tech Team Logbook & Issue Tracker (Admin)
+    Route::get('/tools/logbook', [AdminLogbookController::class, 'index'])->name('admin.logbook.index');
+    Route::post('/tools/logbook/test-email', [AdminLogbookController::class, 'sendTestEmail'])->name('admin.logbook.test-email');
+    Route::get('/tools/logbook/{techLog}', [AdminLogbookController::class, 'show'])
+        ->whereNumber('techLog')
+        ->name('admin.logbook.show');
+    Route::patch('/tools/logbook/{techLog}', [AdminLogbookController::class, 'update'])
+        ->whereNumber('techLog')
+        ->name('admin.logbook.update');
+    Route::patch('/tools/logbook/{techLog}/status', [AdminLogbookController::class, 'updateStatus'])
+        ->whereNumber('techLog')
+        ->name('admin.logbook.status');
+    Route::post('/tools/logbook/{techLog}/promote', [AdminLogbookController::class, 'promote'])
+        ->whereNumber('techLog')
+        ->name('admin.logbook.promote');
+    Route::delete('/tools/logbook/{techLog}', [AdminLogbookController::class, 'destroy'])
+        ->whereNumber('techLog')
+        ->name('admin.logbook.destroy');
+
+    // Legacy admin view.php URL redirect (preserves links in existing alert emails)
+    Route::get('/tools/logbook/view.php', function (Request $request) {
+        $id = max(0, (int) $request->query('id', 0));
+        if ($id <= 0) {
+            return redirect()->route('admin.logbook.index');
+        }
+
+        return redirect()->route('admin.logbook.show', array_filter([
+            'techLog' => $id,
+            'from' => $request->query('from'),
+        ]), 301);
+    });
+});
+
+// -------------------------------------------------------------------------
+// Public Tech Team Logbook
+// -------------------------------------------------------------------------
+Route::get('/logbook', [LogbookController::class, 'index'])->name('logbook.index');
+Route::post('/logbook', [LogbookController::class, 'store'])->name('logbook.store');
+Route::get('/logbook/history', [LogbookController::class, 'history'])->name('logbook.history');
+Route::get('/logbook/{techLog}', [LogbookController::class, 'show'])
+    ->whereNumber('techLog')
+    ->name('logbook.show');
+
+// -------------------------------------------------------------------------
+// Public Redirect Shortlink Resolver
+// -------------------------------------------------------------------------
+Route::get('/redirect/{slug?}', [RedirectResolverController::class, 'resolve'])
+    ->where('slug', '.*')
+    ->name('redirect.resolve');
+
+// -------------------------------------------------------------------------
+// Public Embeddable Worship Services Gallery
+// -------------------------------------------------------------------------
+Route::get('/embed/recent-worship-services', [WorshipServicesGalleryController::class, 'index'])
+    ->name('embed.worship-services');
+
+// -------------------------------------------------------------------------
+// Realm / Mailchimp Phone Sanitizer Utility
+// -------------------------------------------------------------------------
+Route::get('/mailchimp/sanitize-realm-export', [MailchimpSanitizerController::class, 'show'])
+    ->name('mailchimp.sanitizer');
+Route::post('/mailchimp/sanitize-realm-export', [MailchimpSanitizerController::class, 'process'])
+    ->name('mailchimp.sanitizer.process');
+
+// -------------------------------------------------------------------------
+// Legacy .php URL Compatibility Redirects
+// -------------------------------------------------------------------------
+Route::redirect('/login.php', '/login', 301);
+
+Route::get('/logbook/history.php', function (Request $request) {
+    return redirect()->route('logbook.history', $request->query(), 301);
+});
+
+Route::get('/logbook/view.php', function (Request $request) {
+    $id = max(0, (int) $request->query('id', 0));
+    if ($id <= 0) {
+        return redirect()->route('logbook.index');
+    }
+
+    return redirect()->route('logbook.show', array_filter([
+        'techLog' => $id,
+        'from' => $request->query('from'),
+    ]), 301);
+});
+
+Route::get('/mailchimp/sanitize-realm-export.php', fn () => redirect()->route('mailchimp.sanitizer', [], 301));
+Route::post('/mailchimp/sanitize-realm-export.php', [MailchimpSanitizerController::class, 'process']);
