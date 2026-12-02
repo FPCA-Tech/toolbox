@@ -5,3 +5,219 @@
 @source '../../resources/views/**/*.blade.php';
 @source '../../app/**/*.php';
 @source '../../config/toolbox.php';
+
+@layer components {
+  .markdown-content {
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-content > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-content > :last-child {
+    margin-bottom: 0;
+  }
+
+  .markdown-content p {
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+  }
+
+  .markdown-content h1 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    margin-top: 0.875rem;
+    margin-bottom: 0.375rem;
+    line-height: 1.35;
+    color: #0f172a;
+  }
+
+  .markdown-content h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-top: 0.75rem;
+    margin-bottom: 0.375rem;
+    line-height: 1.35;
+    color: #0f172a;
+  }
+
+  .markdown-content h3,
+  .markdown-content h4,
+  .markdown-content h5,
+  .markdown-content h6 {
+    font-size: 0.875rem;
+    font-weight: 700;
+    margin-top: 0.625rem;
+    margin-bottom: 0.25rem;
+    line-height: 1.4;
+    color: #1e293b;
+  }
+
+  .markdown-content strong {
+    font-weight: 700;
+  }
+
+  .markdown-content em {
+    font-style: italic;
+  }
+
+  .markdown-content del {
+    text-decoration: line-through;
+    opacity: 0.75;
+  }
+
+  .markdown-content a {
+    color: #2563eb;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-weight: 500;
+  }
+
+  .markdown-content a:hover {
+    color: #1d4ed8;
+  }
+
+  .markdown-content ul {
+    list-style-type: disc;
+    padding-left: 1.25rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .markdown-content ol {
+    list-style-type: decimal;
+    padding-left: 1.25rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .markdown-content li {
+    margin-top: 0.2rem;
+    margin-bottom: 0.2rem;
+    line-height: 1.55;
+  }
+
+  .markdown-content li > ul,
+  .markdown-content li > ol {
+    margin-top: 0.2rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .markdown-content ul:has(> li > input[type='checkbox']) {
+    list-style-type: none;
+    padding-left: 0.125rem;
+  }
+
+  .markdown-content li > input[type='checkbox'] {
+    margin-right: 0.45rem;
+    accent-color: #2563eb;
+    vertical-align: middle;
+    pointer-events: none;
+  }
+
+  .markdown-content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+    background-color: rgb(15 23 42 / 0.07);
+    border: 1px solid rgb(15 23 42 / 0.08);
+    border-radius: 0.3rem;
+    padding: 0.1rem 0.35rem;
+  }
+
+  .markdown-content pre {
+    margin-top: 0.625rem;
+    margin-bottom: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 0.5rem;
+    background-color: #0f172a;
+    color: #f1f5f9;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+
+  .markdown-content pre code {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+    font-size: 0.8rem;
+    color: inherit;
+  }
+
+  .markdown-content blockquote {
+    border-left: 3px solid #94a3b8;
+    padding-left: 0.75rem;
+    margin: 0.5rem 0;
+    color: #475569;
+    font-style: italic;
+  }
+
+  .markdown-content hr {
+    border: 0;
+    border-top: 1px solid #cbd5e1;
+    margin: 0.75rem 0;
+  }
+
+  .markdown-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.625rem 0;
+    font-size: 0.9em;
+    display: block;
+    overflow-x: auto;
+  }
+
+  .markdown-content th,
+  .markdown-content td {
+    border: 1px solid #cbd5e1;
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+  }
+
+  .markdown-content th {
+    background-color: rgb(15 23 42 / 0.05);
+    font-weight: 700;
+  }
+
+  .markdown-content--callout h1,
+  .markdown-content--callout h2,
+  .markdown-content--callout h3,
+  .markdown-content--callout h4,
+  .markdown-content--callout h5,
+  .markdown-content--callout h6 {
+    color: #1e3a8a;
+  }
+
+  .markdown-content--callout a {
+    color: #1d4ed8;
+  }
+
+  .markdown-content--callout a:hover {
+    color: #1e3a8a;
+  }
+
+  .markdown-content--callout blockquote {
+    border-left-color: #60a5fa;
+    color: #1e40af;
+  }
+
+  .markdown-content--callout code {
+    background-color: rgb(30 58 138 / 0.08);
+    border-color: rgb(30 58 138 / 0.14);
+  }
+
+  .markdown-content--callout th,
+  .markdown-content--callout td {
+    border-color: #bfdbfe;
+  }
+
+  .markdown-content--callout th {
+    background-color: rgb(30 58 138 / 0.06);
+  }
+
+  .markdown-content--callout hr {
+    border-top-color: #bfdbfe;
+  }
+}

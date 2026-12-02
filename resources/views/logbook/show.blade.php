@@ -56,10 +56,10 @@
           <div class="text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50/80 rounded-xl p-4 sm:p-5 border border-slate-200/70">{{ $entry->notes }}</div>
         </div>
 
-        @if ($entry->public_admin_notes)
+        @if ($entry->rendered_public_admin_notes)
           <div class="p-4 rounded-xl bg-blue-50 border border-blue-100 text-xs sm:text-sm text-blue-900">
-            <div class="font-bold mb-1">Tech Director Note</div>
-            <div class="leading-relaxed">{!! nl2br(e($entry->public_admin_notes)) !!}</div>
+            <div class="font-bold mb-1.5">Tech Director Note</div>
+            <div class="markdown-content markdown-content--callout leading-relaxed">{{ $entry->rendered_public_admin_notes }}</div>
           </div>
         @endif
 

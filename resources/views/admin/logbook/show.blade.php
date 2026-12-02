@@ -13,14 +13,15 @@
 
       @if ($entry !== null)
         @php
-          $publicEntryUrl = route('logbook.show', ['techLog' => $entry->id]);
+          $publicEntryShareUrl = $publicEntryUrl ?? route('logbook.show', ['techLog' => $entry->id]);
+          $publicEntryOpenUrl = route('logbook.show', ['techLog' => $entry->id]);
         @endphp
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" data-copy-url="{{ $publicEntryUrl }}" onclick="copyPublicEntryUrl(this)"
+          <button type="button" data-copy-url="{{ $publicEntryShareUrl }}" onclick="copyPublicEntryUrl(this)"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer">
             <span>Copy Public Link</span>
           </button>
-          <a href="{{ $publicEntryUrl }}" target="_blank" rel="noopener noreferrer"
+          <a href="{{ $publicEntryOpenUrl }}" target="_blank" rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-xs font-semibold text-white transition">
             <span>Open Public View</span>
             <span>&nearr;</span>
@@ -121,6 +122,18 @@
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Volunteer Notes</div>
             <div class="text-sm text-slate-800 whitespace-pre-line bg-slate-50 rounded-xl p-4 border border-slate-200/70 leading-relaxed">{{ $entry->notes }}</div>
           </div>
+
+          @if ($entry->rendered_admin_notes)
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Tech Director Notes / Resolution</div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide {{ $entry->show_admin_notes_public ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600' }}">
+                  {{ $entry->show_admin_notes_public ? 'Visible on Public Logbook' : 'Internal Only' }}
+                </span>
+              </div>
+              <div class="markdown-content markdown-content--callout text-sm text-blue-950 bg-blue-50/80 rounded-xl p-4 sm:p-5 border border-blue-200/70 leading-relaxed">{{ $entry->rendered_admin_notes }}</div>
+            </div>
+          @endif
 
           <!-- Metadata Grid -->
           <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50/70 rounded-xl p-4 sm:p-5 border border-slate-200/80 text-xs">
@@ -241,9 +254,10 @@
               </div>
 
               <div class="md:col-span-4">
-                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tech Director Notes / Resolution</label>
-                <textarea name="admin_notes" rows="3" placeholder="Troubleshooting steps, parts ordered, fix applied..."
-                  class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">{{ $entry->admin_notes }}</textarea>
+                @include('admin.logbook._markdown-editor', [
+                  'value' => old('admin_notes', $entry->admin_notes),
+                  'rows' => 5,
+                ])
               </div>
 
               <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-3">

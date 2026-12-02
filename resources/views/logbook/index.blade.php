@@ -58,9 +58,10 @@
 
       <form method="POST" action="{{ route('logbook.store') }}" id="logbookForm" class="space-y-6">
         @csrf
+        <input type="hidden" name="_form_token" value="{{ $formToken }}">
 
-        <!-- Honeypot field -->
-        <div class="hidden" aria-hidden="true">
+        <!-- Off-screen honeypot field -->
+        <div style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;" aria-hidden="true">
           <label for="website">Website</label>
           <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
         </div>
@@ -286,10 +287,10 @@
 
                   <p class="text-xs text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line">{{ $issue->notes }}</p>
 
-                  @if ($issue->public_admin_notes)
+                  @if ($issue->rendered_public_admin_notes)
                     <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                      <span class="font-bold">Tech Director Note:</span>
-                      {!! nl2br(e($issue->public_admin_notes)) !!}
+                      <div class="font-bold mb-1">Tech Director Note</div>
+                      <div class="markdown-content markdown-content--callout">{{ $issue->rendered_public_admin_notes }}</div>
                     </div>
                   @endif
 
@@ -351,10 +352,10 @@
 
                   <p class="text-xs text-slate-700 mt-2.5 leading-relaxed whitespace-pre-line">{{ $entry->notes }}</p>
 
-                  @if ($entry->public_admin_notes)
+                  @if ($entry->rendered_public_admin_notes)
                     <div class="mt-2.5 p-2.5 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-900">
-                      <span class="font-bold">Tech Director Note:</span>
-                      {!! nl2br(e($entry->public_admin_notes)) !!}
+                      <div class="font-bold mb-1">Tech Director Note</div>
+                      <div class="markdown-content markdown-content--callout">{{ $entry->rendered_public_admin_notes }}</div>
                     </div>
                   @endif
 

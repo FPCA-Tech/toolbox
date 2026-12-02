@@ -8,6 +8,11 @@
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Public Volunteer Form:</span>
+          @if (! empty($pinProtectionEnabled))
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-100 text-emerald-800">
+              PIN Auto-Unlock
+            </span>
+          @endif
           <code id="publicUrlText" class="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200 font-mono">
             {{ $publicLogbookUrl }}
           </code>
@@ -220,6 +225,18 @@
 
                     <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg p-3 border border-slate-100">{{ $row->notes }}</p>
 
+                    @if ($row->rendered_admin_notes)
+                      <div class="rounded-lg bg-blue-50/80 border border-blue-200/70 p-3 text-xs sm:text-sm text-blue-950">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-700">Tech Director Notes / Resolution</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide {{ $row->show_admin_notes_public ? 'bg-blue-100 text-blue-800' : 'bg-white/80 text-slate-600 border border-blue-200/70' }}">
+                            {{ $row->show_admin_notes_public ? 'Public' : 'Internal Only' }}
+                          </span>
+                        </div>
+                        <div class="markdown-content markdown-content--callout">{{ $row->rendered_admin_notes }}</div>
+                      </div>
+                    @endif
+
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                       <span>Date: <strong class="text-slate-700">{{ $row->service_date->format('D, M j, Y') }}</strong></span>
                       <span>Reported by: <strong class="text-slate-700">{{ $row->volunteer_name }}</strong></span>
@@ -314,9 +331,10 @@
                     </div>
 
                     <div class="md:col-span-4">
-                      <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tech Director Notes / Resolution</label>
-                      <textarea name="admin_notes" rows="2" placeholder="Troubleshooting steps, parts ordered, fix applied..."
-                        class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">{{ $row->admin_notes }}</textarea>
+                      @include('admin.logbook._markdown-editor', [
+                        'value' => $row->admin_notes,
+                        'rows' => 4,
+                      ])
                     </div>
 
                     <div class="md:col-span-4 flex flex-wrap items-center justify-between gap-3">

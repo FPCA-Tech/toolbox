@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'version' => '2.0.0',
+    'version' => '2.0.1',
 
     'tools' => [
         'recent-worship-services' => [
@@ -53,6 +53,10 @@ return [
 
     'logbook' => [
         'notify_email' => env('LOGBOOK_NOTIFY_EMAIL', ''),
+        'access_code' => trim((string) env('LOGBOOK_ACCESS_CODE', '')),
+        'access_cookie_days' => max(1, (int) env('LOGBOOK_ACCESS_COOKIE_DAYS', 180)),
+        'min_submit_seconds' => max(0, (int) env('LOGBOOK_MIN_SUBMIT_SECONDS', 3)),
+        'max_note_urls' => max(0, (int) env('LOGBOOK_MAX_NOTE_URLS', 2)),
 
         'services' => [
             'fellowship_hall' => [

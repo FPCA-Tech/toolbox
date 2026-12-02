@@ -1,6 +1,6 @@
 @php
   $tools = config('toolbox.tools', []);
-  $version = config('toolbox.version', '2.0.0');
+  $version = config('toolbox.version', '2.0.1');
   $isHomeActive = request()->routeIs('dashboard');
   $activeToolKey = null;
   $activeTool = null;
@@ -23,6 +23,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noai, noimageai">
   <title>{{ $pageTitle }}</title>
   <meta name="description" content="{{ $pageDescription }}">
   @vite(['resources/css/app.css', 'resources/js/app.js'])
