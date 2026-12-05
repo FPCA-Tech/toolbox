@@ -28,4 +28,33 @@ class TechLogHelpersTest extends TestCase
         $this->assertSame(120, mb_strlen($truncated));
         $this->assertStringEndsWith('...', $truncated);
     }
+
+    public function test_deep_link_slug_and_resolution_helpers(): void
+    {
+        $this->assertSame('fellowship-hall', TechLog::serviceSlugFor('fellowship_hall'));
+        $this->assertSame('fellowship-hall', TechLog::serviceSlugFor('fellowship_sunday'));
+        $this->assertSame('sanctuary', TechLog::serviceSlugFor('sanctuary'));
+        $this->assertSame('chapel', TechLog::serviceSlugFor('chapel'));
+
+        $this->assertSame('fellowship_hall', TechLog::resolveServiceKey('fellowship-hall'));
+        $this->assertSame('fellowship_hall', TechLog::resolveServiceKey('Fellowship_Hall'));
+        $this->assertSame('fellowship_hall', TechLog::resolveServiceKey('fellowship-sunday'));
+        $this->assertSame('sanctuary', TechLog::resolveServiceKey('sanctuary'));
+        $this->assertSame('chapel', TechLog::resolveServiceKey('chapel'));
+        $this->assertNull(TechLog::resolveServiceKey('unknown'));
+        $this->assertNull(TechLog::resolveServiceKey(''));
+
+        $this->assertSame('lighting', TechLog::resolvePostKey('fellowship_hall', 'lighting'));
+        $this->assertSame('audio', TechLog::resolvePostKey('fellowship-hall', 'Audio'));
+        $this->assertSame('livestream', TechLog::resolvePostKey('chapel', 'livestream'));
+        $this->assertNull(TechLog::resolvePostKey('sanctuary', 'lighting'));
+        $this->assertNull(TechLog::resolvePostKey('chapel', 'slides'));
+        $this->assertNull(TechLog::resolvePostKey('unknown', 'audio'));
+
+        $this->assertStringEndsWith('/logbook/fellowship-hall', TechLog::deepLinkUrl('fellowship_hall'));
+        $this->assertStringEndsWith('/logbook/fellowship-hall/lighting', TechLog::deepLinkUrl('fellowship_hall', 'lighting'));
+        $this->assertStringEndsWith('/logbook/sanctuary', TechLog::deepLinkUrl('sanctuary', 'lighting'));
+        $this->assertStringEndsWith('/logbook/fellowship-hall?pin=4829', TechLog::deepLinkUrl('fellowship_hall', null, '4829'));
+        $this->assertStringEndsWith('/logbook/sanctuary/audio?pin=4829', TechLog::deepLinkUrl('sanctuary', 'audio', '4829'));
+    }
 }

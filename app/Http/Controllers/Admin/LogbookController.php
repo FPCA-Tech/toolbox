@@ -74,8 +74,48 @@ class LogbookController extends Controller
             ? route('logbook.index', ['pin' => $accessCode])
             : route('logbook.index');
 
+        $services = TechLog::services();
+        $deepLinkGroups = [];
+        foreach ($services as $serviceKey => $svc) {
+            $locationUrl = TechLog::deepLinkUrl($serviceKey, null, $accessCode);
+            $locationOpenUrl = TechLog::deepLinkUrl($serviceKey);
+            $locationPath = (string) parse_url($locationOpenUrl, PHP_URL_PATH);
+            $locationDisplayPath = $accessCode !== ''
+                ? $locationPath.'?'.http_build_query(['pin' => $accessCode])
+                : $locationPath;
+
+            $roleLinks = [];
+            foreach ($svc['posts'] as $postKey => $postLabel) {
+                $roleUrl = TechLog::deepLinkUrl($serviceKey, $postKey, $accessCode);
+                $roleOpenUrl = TechLog::deepLinkUrl($serviceKey, $postKey);
+                $rolePath = (string) parse_url($roleOpenUrl, PHP_URL_PATH);
+                $roleDisplayPath = $accessCode !== ''
+                    ? $rolePath.'?'.http_build_query(['pin' => $accessCode])
+                    : $rolePath;
+
+                $roleLinks[] = [
+                    'key' => $postKey,
+                    'label' => $postLabel,
+                    'url' => $roleUrl,
+                    'open_url' => $roleOpenUrl,
+                    'path' => $roleDisplayPath,
+                ];
+            }
+
+            $deepLinkGroups[] = [
+                'key' => $serviceKey,
+                'label' => $svc['label'],
+                'description' => $svc['description'],
+                'badge_classes' => $svc['badge_classes'],
+                'url' => $locationUrl,
+                'open_url' => $locationOpenUrl,
+                'path' => $locationDisplayPath,
+                'roles' => $roleLinks,
+            ];
+        }
+
         return view('admin.logbook.index', [
-            'services' => TechLog::services(),
+            'services' => $services,
             'allPosts' => TechLog::allPosts(),
             'severities' => TechLog::severities(),
             'issueStatuses' => TechLog::issueStatuses(),
@@ -93,6 +133,7 @@ class LogbookController extends Controller
             'dbLoadError' => $dbLoadError,
             'publicLogbookUrl' => $publicLogbookUrl,
             'pinProtectionEnabled' => $accessCode !== '',
+            'deepLinkGroups' => $deepLinkGroups,
             'mailerConfigured' => $notifier->isConfigured(),
             'transportSummary' => $notifier->getTransportSummary(),
         ]);

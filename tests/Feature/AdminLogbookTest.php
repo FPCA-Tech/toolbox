@@ -179,4 +179,30 @@ class AdminLogbookTest extends TestCase
         $this->assertStringContainsString('<code>reboot</code>', $html);
         $this->assertStringNotContainsString('<script>', $html);
     }
+
+    public function test_admin_logbook_lists_prefilled_location_and_role_deep_links(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get('/tools/logbook')
+            ->assertOk()
+            ->assertSee('Pre-filled Location &amp; Role Links', false)
+            ->assertSee('/logbook/fellowship-hall')
+            ->assertSee('/logbook/fellowship-hall/lighting')
+            ->assertSee('/logbook/sanctuary')
+            ->assertSee('/logbook/sanctuary/audio')
+            ->assertSee('/logbook/chapel')
+            ->assertSee('/logbook/chapel/livestream');
+
+        config(['toolbox.logbook.access_code' => '4829']);
+
+        $this->actingAs($admin)
+            ->get('/tools/logbook')
+            ->assertOk()
+            ->assertSee('/logbook/fellowship-hall?pin=4829')
+            ->assertSee('/logbook/fellowship-hall/lighting?pin=4829')
+            ->assertSee('/logbook/sanctuary/audio?pin=4829')
+            ->assertSee('/logbook/chapel/livestream?pin=4829');
+    }
 }

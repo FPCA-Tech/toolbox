@@ -122,6 +122,76 @@ class TechLog extends Model
         return array_key_exists($techPost, self::services()[$serviceKey]['posts'] ?? []);
     }
 
+    public static function serviceSlugFor(string $serviceKey): string
+    {
+        $normalized = self::normalizeServiceKey($serviceKey);
+        $service = self::services()[$normalized] ?? null;
+
+        if (is_array($service) && ! empty($service['slug'])) {
+            return (string) $service['slug'];
+        }
+
+        return str_replace('_', '-', $normalized);
+    }
+
+    public static function resolveServiceKey(?string $input): ?string
+    {
+        $raw = strtolower(trim((string) $input));
+        if ($raw === '') {
+            return null;
+        }
+
+        foreach (self::services() as $key => $service) {
+            if (self::serviceSlugFor($key) === $raw || $key === $raw) {
+                return $key;
+            }
+        }
+
+        $normalized = self::normalizeServiceKey(str_replace('-', '_', $raw));
+
+        return self::isValidService($normalized) ? $normalized : null;
+    }
+
+    public static function resolvePostKey(string $serviceKey, ?string $input): ?string
+    {
+        $resolvedService = self::resolveServiceKey($serviceKey);
+        if ($resolvedService === null) {
+            return null;
+        }
+
+        $raw = strtolower(trim((string) $input));
+        if ($raw === '') {
+            return null;
+        }
+
+        $candidate = str_replace('-', '_', $raw);
+
+        return self::isValidServicePost($resolvedService, $candidate) ? $candidate : null;
+    }
+
+    public static function deepLinkUrl(string $serviceKey, ?string $techPost = null, ?string $pin = null): string
+    {
+        $resolvedService = self::resolveServiceKey($serviceKey);
+        $cleanPin = $pin !== null ? trim($pin) : '';
+
+        if ($resolvedService === null) {
+            return $cleanPin !== ''
+                ? route('logbook.index', ['pin' => $cleanPin])
+                : route('logbook.index');
+        }
+
+        $params = ['location' => self::serviceSlugFor($resolvedService)];
+        $resolvedPost = self::resolvePostKey($resolvedService, $techPost);
+        if ($resolvedPost !== null) {
+            $params['role'] = $resolvedPost;
+        }
+        if ($cleanPin !== '') {
+            $params['pin'] = $cleanPin;
+        }
+
+        return route('logbook.deep-link', $params);
+    }
+
     public static function serviceLabelFor(string $serviceKey, bool $short = false): string
     {
         $normalized = self::normalizeServiceKey($serviceKey);
