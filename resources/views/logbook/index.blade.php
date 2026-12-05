@@ -85,12 +85,8 @@
       <form method="POST" action="{{ route('logbook.store') }}" id="logbookForm" class="space-y-6">
         @csrf
         <input type="hidden" name="_form_token" value="{{ $formToken }}">
-        @if ($deepLinkLocation !== null)
-          <input type="hidden" name="deep_link_location" value="{{ $deepLinkLocation }}">
-          @if ($deepLinkRole !== null)
-            <input type="hidden" name="deep_link_role" value="{{ $deepLinkRole }}">
-          @endif
-        @endif
+        <input type="hidden" name="deep_link_location" id="deepLinkLocationInput" value="{{ $deepLinkLocation ?? '' }}">
+        <input type="hidden" name="deep_link_role" id="deepLinkRoleInput" value="{{ $deepLinkRole ?? '' }}">
 
         <!-- Off-screen honeypot field -->
         <div style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;" aria-hidden="true">
@@ -420,11 +416,15 @@
 @push('scripts')
   <script>
     const SERVICES_CONFIG = @json($servicesForJs);
+    const LOGBOOK_BASE_PATH = @json($logbookBasePath);
+    let activeServiceKey = @json($selectedService);
     let selectedPostValue = @json($selectedPost);
     let userTouchedIssueCheckbox = @json($isIssueOld);
 
     const techPostContainer = document.getElementById('techPostContainer');
     const deepLinkBanner = document.getElementById('deepLinkBanner');
+    const deepLinkLocationInput = document.getElementById('deepLinkLocationInput');
+    const deepLinkRoleInput = document.getElementById('deepLinkRoleInput');
     const isIssueCheckbox = document.getElementById('isIssueCheckbox');
     const issueDetailsGroup = document.getElementById('issueDetailsGroup');
     const submitBtn = document.getElementById('submitBtn');
@@ -437,6 +437,36 @@
       if (deepLinkBanner) {
         deepLinkBanner.classList.add('hidden');
       }
+    }
+
+    function syncDeepLinkUrl() {
+      const checkedService = document.querySelector('input[name="service_key"]:checked')?.value || '';
+      const svc = SERVICES_CONFIG[checkedService];
+      if (!svc || !svc.slug) return;
+
+      const checkedPost = techPostContainer.querySelector('input[name="tech_post"]:checked')?.value || '';
+      const validPost = (checkedPost && Object.prototype.hasOwnProperty.call(svc.posts, checkedPost)) ? checkedPost : '';
+
+      const nextPath = validPost
+        ? `${LOGBOOK_BASE_PATH}/${svc.slug}/${validPost}`
+        : `${LOGBOOK_BASE_PATH}/${svc.slug}`;
+
+      const params = new URLSearchParams(window.location.search);
+      for (const key of ['location', 'service', 'role', 'post', 'area']) {
+        params.delete(key);
+      }
+      const queryStr = params.toString();
+      const nextUrl = queryStr ? `${nextPath}?${queryStr}` : nextPath;
+
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', nextUrl);
+      }
+
+      const titlePrefix = validPost ? `${svc.label} · ${svc.posts[validPost]}` : svc.label;
+      document.title = `${titlePrefix} — Tech Team Logbook`;
+
+      if (deepLinkLocationInput) deepLinkLocationInput.value = checkedService;
+      if (deepLinkRoleInput) deepLinkRoleInput.value = validPost;
     }
 
     function renderPostsForService(serviceKey) {
@@ -461,6 +491,13 @@
         input.addEventListener('change', () => {
           selectedPostValue = postKey;
           hideDeepLinkBanner();
+          syncDeepLinkUrl();
+        });
+        input.addEventListener('click', () => {
+          if (postKey === selectedPostValue) {
+            hideDeepLinkBanner();
+            syncDeepLinkUrl();
+          }
         });
 
         const span = document.createElement('span');
@@ -482,8 +519,16 @@
 
     document.querySelectorAll('.service-radio').forEach((radio) => {
       radio.addEventListener('change', (e) => {
+        activeServiceKey = e.target.value;
         hideDeepLinkBanner();
         renderPostsForService(e.target.value);
+        syncDeepLinkUrl();
+      });
+      radio.addEventListener('click', (e) => {
+        if (e.target.value === activeServiceKey) {
+          hideDeepLinkBanner();
+          syncDeepLinkUrl();
+        }
       });
     });
 
@@ -491,6 +536,13 @@
       radio.addEventListener('change', (e) => {
         selectedPostValue = e.target.value;
         hideDeepLinkBanner();
+        syncDeepLinkUrl();
+      });
+      radio.addEventListener('click', (e) => {
+        if (e.target.value === selectedPostValue) {
+          hideDeepLinkBanner();
+          syncDeepLinkUrl();
+        }
       });
     });
 
