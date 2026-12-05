@@ -4,6 +4,16 @@ return [
     'version' => '2.2.0',
 
     'public_tools' => [
+        'docs' => [
+            'name' => 'Tech Documentation',
+            'route' => 'docs.index',
+            'path' => '/docs',
+            'desc' => 'Browse step-by-step guides, booth setup manuals, and equipment reference documentation for the tech team.',
+            'badge' => 'Public Docs',
+            'cta' => 'Browse Docs',
+            'target' => '_self',
+            'icon' => '📚',
+        ],
         'logbook' => [
             'name' => 'Tech Team Logbook',
             'route' => 'logbook.index',
@@ -61,6 +71,19 @@ return [
             'target' => '_self',
             'icon' => '📋',
         ],
+        'docs' => [
+            'name' => 'Documentation Manager',
+            'route' => 'admin.docs.index',
+            'path' => '/tools/docs',
+            'desc' => 'Create and organize public documentation pages with Markdown, nested hierarchy, custom slugs, and photos.',
+            'target' => '_self',
+            'icon' => '📚',
+        ],
+    ],
+
+    'docs' => [
+        'max_image_size_kb' => (int) env('DOCS_MAX_IMAGE_SIZE_KB', 8192),
+        'allowed_image_mimes' => ['jpeg', 'jpg', 'png', 'gif', 'webp'],
     ],
 
     'redirect' => [

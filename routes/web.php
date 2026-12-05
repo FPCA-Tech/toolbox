@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\DocImageController;
+use App\Http\Controllers\Admin\DocPageController;
 use App\Http\Controllers\Admin\LogbookController as AdminLogbookController;
 use App\Http\Controllers\Admin\RedirectLinkController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocsController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LogbookController;
 use App\Http\Controllers\MailchimpSanitizerController;
@@ -61,6 +64,28 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('techLog')
         ->name('admin.logbook.destroy');
 
+    // Documentation Manager (Admin)
+    Route::get('/tools/docs', [DocPageController::class, 'index'])->name('admin.docs.index');
+    Route::get('/tools/docs/create', [DocPageController::class, 'create'])->name('admin.docs.create');
+    Route::post('/tools/docs', [DocPageController::class, 'store'])->name('admin.docs.store');
+    Route::get('/tools/docs/images', [DocImageController::class, 'index'])->name('admin.docs.images.index');
+    Route::post('/tools/docs/images', [DocImageController::class, 'store'])->name('admin.docs.images.store');
+    Route::delete('/tools/docs/images/{docImage}', [DocImageController::class, 'destroy'])
+        ->whereNumber('docImage')
+        ->name('admin.docs.images.destroy');
+    Route::get('/tools/docs/{docPage}/edit', [DocPageController::class, 'edit'])
+        ->whereNumber('docPage')
+        ->name('admin.docs.edit');
+    Route::patch('/tools/docs/{docPage}', [DocPageController::class, 'update'])
+        ->whereNumber('docPage')
+        ->name('admin.docs.update');
+    Route::post('/tools/docs/{docPage}/reorder', [DocPageController::class, 'reorder'])
+        ->whereNumber('docPage')
+        ->name('admin.docs.reorder');
+    Route::delete('/tools/docs/{docPage}', [DocPageController::class, 'destroy'])
+        ->whereNumber('docPage')
+        ->name('admin.docs.destroy');
+
     // Legacy admin view.php URL redirect (preserves links in existing alert emails)
     Route::get('/tools/logbook/view.php', function (Request $request) {
         $id = max(0, (int) $request->query('id', 0));
@@ -74,6 +99,14 @@ Route::middleware('auth')->group(function (): void {
         ]), 301);
     });
 });
+
+// -------------------------------------------------------------------------
+// Public Documentation
+// -------------------------------------------------------------------------
+Route::get('/docs', [DocsController::class, 'index'])->name('docs.index');
+Route::get('/docs/{path}', [DocsController::class, 'show'])
+    ->where('path', '[A-Za-z0-9/_-]+')
+    ->name('docs.show');
 
 // -------------------------------------------------------------------------
 // Public Tech Team Logbook
