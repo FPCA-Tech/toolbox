@@ -1,9 +1,19 @@
 <?php
 
 return [
-    'version' => '2.2.0',
+    'version' => '2.3.0',
 
     'public_tools' => [
+        'docs' => [
+            'name' => 'Tech Documentation',
+            'route' => 'docs.index',
+            'path' => '/docs',
+            'desc' => 'Browse step-by-step guides, booth setup manuals, and equipment reference documentation for the tech team.',
+            'badge' => 'Public Docs',
+            'cta' => 'Browse Docs',
+            'target' => '_self',
+            'icon' => '📚',
+        ],
         'logbook' => [
             'name' => 'Tech Team Logbook',
             'route' => 'logbook.index',
@@ -17,22 +27,20 @@ return [
             'target' => '_self',
             'icon' => '📋',
         ],
+    ],
+
+    'public_embeds' => [
         'recent-worship-services' => [
             'name' => 'Recent Worship Services',
             'route' => 'embed.worship-services',
             'path' => '/embed/recent-worship-services',
-            'desc' => 'Browse and filter recent and upcoming worship service videos by preacher or worship style. Publicly shareable.',
-            'badge' => 'Publicly Shareable',
-            'cta' => 'Open Gallery',
-            'copyable' => true,
+            'icon' => '⛪',
             'info_note' => [
                 'label' => 'Website Embed:',
-                'text' => 'This link is what is embedded on the',
+                'text' => 'Embedded on the',
                 'link_label' => 'FPCA Recent Services page',
                 'link_url' => 'https://fpcallentown.org/recent-services',
             ],
-            'target' => '_blank',
-            'icon' => '⛪',
         ],
     ],
 
@@ -61,6 +69,19 @@ return [
             'target' => '_self',
             'icon' => '📋',
         ],
+        'docs' => [
+            'name' => 'Documentation Manager',
+            'route' => 'admin.docs.index',
+            'path' => '/tools/docs',
+            'desc' => 'Create and organize public documentation pages with Markdown, nested hierarchy, custom slugs, and photos.',
+            'target' => '_self',
+            'icon' => '📚',
+        ],
+    ],
+
+    'docs' => [
+        'max_image_size_kb' => (int) env('DOCS_MAX_IMAGE_SIZE_KB', 8192),
+        'allowed_image_mimes' => ['jpeg', 'jpg', 'png', 'gif', 'webp'],
     ],
 
     'redirect' => [

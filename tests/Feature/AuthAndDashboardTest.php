@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\RedirectLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -12,23 +13,41 @@ class AuthAndDashboardTest extends TestCase
 
     public function test_public_landing_page_is_accessible_without_login(): void
     {
+        RedirectLink::factory()->create([
+            'slug' => 'livestream',
+            'target_url' => 'https://www.youtube.com/embed/live123?autoplay=1',
+            'active_at' => now()->subHour(),
+        ]);
+
         $this->get('/')
             ->assertOk()
             ->assertSee('FPCA Tech Tools')
+            ->assertSee('Tech Documentation')
+            ->assertSee(route('docs.index'), false)
             ->assertSee('Tech Team Logbook')
             ->assertSee(route('logbook.index'), false)
             ->assertSee(route('logbook.history'), false)
             ->assertSee('Tech Director')
             ->assertSee('workspace')
             ->assertSee('QR code')
+            ->assertSee('<details', false)
+            ->assertSee('Shareable Redirect Links &amp; Website Embeds', false)
+            ->assertSee('Website Embeds')
             ->assertSee('Recent Worship Services')
             ->assertSee(route('embed.worship-services'), false)
             ->assertSee('FPCA Recent Services page')
             ->assertSee('https://fpcallentown.org/recent-services', false)
+            ->assertDontSee('Open Gallery')
             ->assertSee('English Livestream')
             ->assertSee('Arabic Livestream')
             ->assertSee(route('redirect.resolve', ['slug' => 'livestream']), false)
             ->assertSee(route('redirect.resolve', ['slug' => 'arabic-livestream']), false)
+            ->assertSee('Currently points to:')
+            ->assertSee('https://www.youtube.com/embed/live123?autoplay=1', false)
+            ->assertSee('Currently falls back to:')
+            ->assertSee('https://fpcallentown.org/', false)
+            ->assertDontSee('title="Open English Livestream"', false)
+            ->assertDontSee('title="Open Arabic Livestream"', false)
             ->assertDontSee('Announcements')
             ->assertSee('Admin Login')
             ->assertDontSee('Phone Sanitizer Utility');

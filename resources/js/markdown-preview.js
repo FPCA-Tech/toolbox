@@ -20,6 +20,28 @@ function sanitizeUrl(rawUrl) {
     return null;
 }
 
+function sanitizeImageUrl(rawUrl) {
+    const trimmed = rawUrl.trim();
+    if (trimmed === '') {
+        return null;
+    }
+
+    if (/^(?:https?:\/\/|\/(?!\/))/i.test(trimmed)) {
+        return trimmed;
+    }
+
+    return null;
+}
+
+function buildImageTag(rawUrl, altText) {
+    const safeUrl = sanitizeImageUrl(rawUrl);
+    if (!safeUrl) {
+        return altText;
+    }
+
+    return `<img src="${escapeHtml(safeUrl)}" alt="${altText}" loading="lazy">`;
+}
+
 function buildLinkTag(rawUrl, labelHtml) {
     const safeUrl = sanitizeUrl(rawUrl);
     if (!safeUrl) {
@@ -46,13 +68,18 @@ function renderInlineMarkdown(text) {
     // 2. Escape raw HTML in the remaining text.
     result = escapeHtml(result);
 
-    // 3. Markdown links: [label](url)
+    // 3. Markdown images: ![alt](url)
+    result = result.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+        return stash(buildImageTag(url, alt));
+    });
+
+    // 4. Markdown links: [label](url)
     result = result.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
         const formattedLabel = formatEmphasis(label);
         return stash(buildLinkTag(url, formattedLabel));
     });
 
-    // 4. Bare autolinks: https://... or http://...
+    // 5. Bare autolinks: https://... or http://...
     result = result.replace(/(https?:\/\/[^\s<]+)/g, (match) => {
         const cleaned = match.replace(/[.,;:!?)]+$/, '');
         const trailing = match.slice(cleaned.length);
