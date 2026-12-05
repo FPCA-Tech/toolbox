@@ -1,7 +1,14 @@
 @extends('layouts.dashboard')
 
 @section('content')
-  <h1 class="text-3xl font-bold mb-8 text-slate-800 tracking-tight">Available Tools</h1>
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <h1 class="text-3xl font-bold text-slate-800 tracking-tight">Available Tools</h1>
+    <a href="{{ route('home') }}"
+      class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition shadow-xs">
+      <span>Public Landing Page</span>
+      <span aria-hidden="true">&rarr;</span>
+    </a>
+  </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     @foreach ($tools as $tool)

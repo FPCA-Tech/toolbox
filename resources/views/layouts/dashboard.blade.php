@@ -1,6 +1,6 @@
 @php
   $tools = config('toolbox.tools', []);
-  $version = config('toolbox.version', '2.0.3');
+  $version = config('toolbox.version', '2.2.0');
   $isHomeActive = request()->routeIs('dashboard');
   $activeToolKey = null;
   $activeTool = null;
@@ -13,8 +13,8 @@
       $activeTool = $tools['logbook'] ?? null;
   }
 
-  $pageTitle = $title ?? ($activeTool['name'] ?? 'FPCA Tech Tools');
-  $pageDescription = $description ?? ($activeTool['desc'] ?? 'FPCA Tech Tools Dashboard');
+  $pageTitle = $title ?? ($activeTool['name'] ?? 'Admin Dashboard');
+  $pageDescription = $description ?? ($activeTool['desc'] ?? 'FPCA Tech Tools Admin Dashboard');
   $pageIcon = $icon ?? ($activeTool['icon'] ?? '🛠️');
 @endphp
 <!DOCTYPE html>
@@ -24,7 +24,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noai, noimageai">
-  <title>{{ $pageTitle }}</title>
+  <title>{{ $pageTitle }} — FPCA Tech Tools</title>
   <meta name="description" content="{{ $pageDescription }}">
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>{{ $pageIcon }}</text></svg>">
@@ -42,7 +42,7 @@
     <nav class="mt-6 flex-grow overflow-y-auto">
       <a href="{{ route('dashboard') }}" class="flex items-center py-2.5 px-4 {{ $isHomeActive ? 'bg-gray-700 border-l-4 border-blue-500' : 'hover:bg-gray-700' }} transition-colors">
         <span class="text-xl mr-4 shrink-0">🏠</span>
-        <span class="sidebar-text transition-opacity duration-300 opacity-100 whitespace-nowrap overflow-hidden">Home</span>
+        <span class="sidebar-text transition-opacity duration-300 opacity-100 whitespace-nowrap overflow-hidden">Dashboard</span>
       </a>
 
       @foreach ($tools as $toolKey => $tool)
@@ -61,13 +61,20 @@
         </a>
       @endforeach
 
-      <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-800 mt-4">
-        @csrf
-        <button type="submit" class="w-full text-left flex items-center py-2.5 px-4 hover:bg-gray-700 transition-colors cursor-pointer">
-          <span class="text-xl mr-4 shrink-0">🚪</span>
-          <span class="sidebar-text transition-opacity duration-300 opacity-100 whitespace-nowrap overflow-hidden">Logout</span>
-        </button>
-      </form>
+      <div class="border-t border-gray-800 mt-4 pt-2">
+        <a href="{{ route('home') }}" class="flex items-center py-2.5 px-4 hover:bg-gray-700 transition-colors whitespace-nowrap overflow-hidden">
+          <span class="text-xl mr-4 shrink-0">🌐</span>
+          <span class="sidebar-text transition-opacity duration-300 opacity-100 whitespace-nowrap overflow-hidden truncate">Public Landing Page</span>
+        </a>
+
+        <form method="POST" action="{{ route('logout') }}">
+          @csrf
+          <button type="submit" class="w-full text-left flex items-center py-2.5 px-4 hover:bg-gray-700 transition-colors cursor-pointer">
+            <span class="text-xl mr-4 shrink-0">🚪</span>
+            <span class="sidebar-text transition-opacity duration-300 opacity-100 whitespace-nowrap overflow-hidden">Logout</span>
+          </button>
+        </form>
+      </div>
     </nav>
     <div class="p-4 text-xs text-gray-400 border-t border-gray-800">
       Version: {{ $version }}
@@ -90,7 +97,7 @@
     <nav id="mobile-menu" class="hidden md:hidden bg-gray-900 text-white p-4 shadow-inner">
       <a href="{{ route('dashboard') }}" class="flex items-center px-4 py-2.5 {{ $isHomeActive ? 'bg-gray-700' : 'hover:bg-gray-700' }} transition-colors rounded-md text-sm">
         <span class="mr-3">🏠</span>
-        <span>Home</span>
+        <span>Dashboard</span>
       </a>
       @foreach ($tools as $toolKey => $tool)
         @php
@@ -104,13 +111,19 @@
           <span class="truncate">{{ $tool['name'] }}</span>
         </a>
       @endforeach
-      <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-800 mt-2 pt-2">
-        @csrf
-        <button type="submit" class="w-full text-left flex items-center px-4 py-2.5 hover:bg-red-600 transition-colors rounded-md text-sm text-red-300 hover:text-white cursor-pointer">
-          <span class="mr-3">🚪</span>
-          <span>Logout</span>
-        </button>
-      </form>
+      <div class="border-t border-gray-800 mt-2 pt-2 space-y-1">
+        <a href="{{ route('home') }}" class="flex items-center px-4 py-2.5 hover:bg-gray-700 transition-colors rounded-md text-sm">
+          <span class="mr-3">🌐</span>
+          <span>Public Landing Page</span>
+        </a>
+        <form method="POST" action="{{ route('logout') }}">
+          @csrf
+          <button type="submit" class="w-full text-left flex items-center px-4 py-2.5 hover:bg-red-600 transition-colors rounded-md text-sm text-red-300 hover:text-white cursor-pointer">
+            <span class="mr-3">🚪</span>
+            <span>Logout</span>
+          </button>
+        </form>
+      </div>
     </nav>
 
     <main class="p-8 flex-grow">

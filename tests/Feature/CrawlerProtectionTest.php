@@ -29,7 +29,7 @@ class CrawlerProtectionTest extends TestCase
         $expectedHeader = PreventCrawlerIndexing::ROBOTS_HEADER;
         $expectedMeta = '<meta name="robots" content="'.$expectedHeader.'">';
 
-        foreach (['/login', '/logbook', '/logbook/history', '/embed/recent-worship-services', '/mailchimp/sanitize-realm-export'] as $url) {
+        foreach (['/', '/login', '/logbook', '/logbook/history', '/embed/recent-worship-services', '/mailchimp/sanitize-realm-export'] as $url) {
             $this->get($url)
                 ->assertOk()
                 ->assertHeader('X-Robots-Tag', $expectedHeader)
@@ -38,7 +38,7 @@ class CrawlerProtectionTest extends TestCase
 
         $admin = User::factory()->create();
         $this->actingAs($admin)
-            ->get('/')
+            ->get('/admin')
             ->assertOk()
             ->assertHeader('X-Robots-Tag', $expectedHeader)
             ->assertSee($expectedMeta, false);

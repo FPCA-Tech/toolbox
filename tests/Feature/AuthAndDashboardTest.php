@@ -10,9 +10,43 @@ class AuthAndDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_public_landing_page_is_accessible_without_login(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('FPCA Tech Tools')
+            ->assertSee('Tech Team Logbook')
+            ->assertSee(route('logbook.index'), false)
+            ->assertSee(route('logbook.history'), false)
+            ->assertSee('Tech Director')
+            ->assertSee('workspace')
+            ->assertSee('QR code')
+            ->assertSee('Recent Worship Services')
+            ->assertSee(route('embed.worship-services'), false)
+            ->assertSee('English Livestream')
+            ->assertSee('Arabic Livestream')
+            ->assertSee('Announcements')
+            ->assertSee(route('redirect.resolve', ['slug' => 'livestream']), false)
+            ->assertSee(route('redirect.resolve', ['slug' => 'arabic-livestream']), false)
+            ->assertSee(route('redirect.resolve', ['slug' => 'announcements']), false)
+            ->assertSee('Admin Login')
+            ->assertDontSee('Phone Sanitizer Utility');
+    }
+
+    public function test_authenticated_user_sees_admin_dashboard_link_on_landing_page(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Admin Dashboard')
+            ->assertSee(route('dashboard'), false);
+    }
+
     public function test_unauthenticated_users_are_redirected_to_login(): void
     {
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/admin')->assertRedirect('/login');
         $this->get('/tools/links')->assertRedirect('/login');
         $this->get('/tools/logbook')->assertRedirect('/login');
     }
@@ -30,14 +64,25 @@ class AuthAndDashboardTest extends TestCase
         ]);
 
         $response->assertRedirect(route('dashboard'));
+        $this->assertSame(url('/admin'), route('dashboard'));
         $this->assertAuthenticatedAs($user);
 
-        $this->get('/')
+        $this->get('/admin')
             ->assertOk()
             ->assertSee('Available Tools')
             ->assertSee('Link Redirect Manager')
             ->assertSee('Tech Team Logbook')
-            ->assertSee('Recent Worship Services');
+            ->assertSee('Recent Worship Services')
+            ->assertSee('Public Landing Page');
+    }
+
+    public function test_authenticated_user_visiting_login_is_redirected_to_admin_dashboard(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/login')
+            ->assertRedirect(route('dashboard'));
     }
 
     public function test_invalid_credentials_fail_login(): void
