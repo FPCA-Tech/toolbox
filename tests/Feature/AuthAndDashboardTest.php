@@ -23,12 +23,13 @@ class AuthAndDashboardTest extends TestCase
             ->assertSee('QR code')
             ->assertSee('Recent Worship Services')
             ->assertSee(route('embed.worship-services'), false)
+            ->assertSee('FPCA Recent Services page')
+            ->assertSee('https://fpcallentown.org/recent-services', false)
             ->assertSee('English Livestream')
             ->assertSee('Arabic Livestream')
-            ->assertSee('Announcements')
             ->assertSee(route('redirect.resolve', ['slug' => 'livestream']), false)
             ->assertSee(route('redirect.resolve', ['slug' => 'arabic-livestream']), false)
-            ->assertSee(route('redirect.resolve', ['slug' => 'announcements']), false)
+            ->assertDontSee('Announcements')
             ->assertSee('Admin Login')
             ->assertDontSee('Phone Sanitizer Utility');
     }

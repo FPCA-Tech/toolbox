@@ -101,6 +101,23 @@
                   </div>
                 </div>
               @endif
+
+              @if (! empty($tool['info_note']))
+                <div class="rounded-xl bg-blue-50/70 border border-blue-200/80 px-3.5 py-3 text-xs text-blue-950 leading-relaxed flex items-start gap-2.5">
+                  <span class="text-sm leading-none mt-0.5 shrink-0" aria-hidden="true">🌐</span>
+                  <div>
+                    @if (! empty($tool['info_note']['label']))
+                      <span class="font-bold">{{ $tool['info_note']['label'] }}</span>
+                    @endif
+                    {{ $tool['info_note']['text'] ?? '' }}
+                    @if (! empty($tool['info_note']['link_url']))
+                      <a href="{{ $tool['info_note']['link_url'] }}" target="_blank" rel="noopener noreferrer"
+                        class="font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 transition">
+                        {{ $tool['info_note']['link_label'] ?? $tool['info_note']['link_url'] }}</a>.
+                    @endif
+                  </div>
+                </div>
+              @endif
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
@@ -144,7 +161,7 @@
               Shareable Redirect Links
             </h3>
             <p class="text-xs text-slate-500 mt-1">
-              Permanent shortlinks that automatically forward to the currently active livestream or announcements.
+              Permanent shortlinks that automatically forward to the currently active livestream.
             </p>
           </div>
         </div>

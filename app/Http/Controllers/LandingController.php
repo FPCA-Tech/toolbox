@@ -34,10 +34,10 @@ class LandingController extends Controller
                 'label' => $label,
                 'url' => route('redirect.resolve', ['slug' => $slug]),
                 'path' => '/redirect/'.$slug,
-                'icon' => $isLivestream ? '📺' : '📢',
+                'icon' => $isLivestream ? '📺' : '🔗',
                 'description' => $isLivestream
                     ? 'Always points to the current scheduled livestream.'
-                    : 'Always points to the latest church announcements.',
+                    : 'Always points to the current scheduled destination.',
             ];
         }
 
