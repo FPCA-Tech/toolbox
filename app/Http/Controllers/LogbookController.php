@@ -47,19 +47,65 @@ class LogbookController extends Controller
             ->withCookie(EnsureLogbookAccess::makeAccessCookie($request, $expectedCode));
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, ?string $location = null, ?string $role = null): View
     {
         $services = TechLog::services();
-        $defaultService = old('service_key', 'fellowship_hall');
-        if (! TechLog::isValidService((string) $defaultService)) {
-            $defaultService = 'fellowship_hall';
+
+        $deepLinkLocation = null;
+        $deepLinkRole = null;
+
+        if ($location !== null) {
+            $deepLinkLocation = TechLog::resolveServiceKey($location);
+            if ($deepLinkLocation === null) {
+                abort(404);
+            }
+
+            if ($role !== null) {
+                $deepLinkRole = TechLog::resolvePostKey($deepLinkLocation, $role);
+                if ($deepLinkRole === null) {
+                    abort(404);
+                }
+            }
+        }
+
+        if ($deepLinkLocation === null) {
+            $queryLocation = $request->query('location') ?? $request->query('service');
+            if (is_string($queryLocation) && $queryLocation !== '') {
+                $deepLinkLocation = TechLog::resolveServiceKey($queryLocation);
+            }
+        }
+
+        if ($deepLinkRole === null) {
+            $queryRole = $request->query('role') ?? $request->query('post') ?? $request->query('area');
+            if (is_string($queryRole) && $queryRole !== '') {
+                $deepLinkRole = TechLog::resolvePostKey($deepLinkLocation ?? 'fellowship_hall', $queryRole);
+            }
+        }
+
+        $hasOldInput = $request->session()->hasOldInput();
+        $defaultService = $hasOldInput
+            ? (string) old('service_key', $deepLinkLocation ?? 'fellowship_hall')
+            : ($deepLinkLocation ?? 'fellowship_hall');
+
+        if (! TechLog::isValidService($defaultService)) {
+            $defaultService = $deepLinkLocation ?? 'fellowship_hall';
         }
 
         $selectedPosts = $services[$defaultService]['posts'];
-        $defaultPost = (string) old('tech_post', '');
+        $defaultPost = $hasOldInput
+            ? (string) old('tech_post', '')
+            : ($deepLinkRole ?? '');
+
         if (! array_key_exists($defaultPost, $selectedPosts)) {
             $defaultPost = '';
         }
+
+        $deepLinkActive = $deepLinkLocation !== null || $deepLinkRole !== null;
+        $resetUrl = match (true) {
+            $deepLinkLocation !== null => TechLog::deepLinkUrl($deepLinkLocation, $deepLinkRole),
+            $deepLinkRole !== null => route('logbook.index', ['role' => $deepLinkRole]),
+            default => route('logbook.index'),
+        };
 
         $activeIssues = collect();
         $recentLogs = collect();
@@ -102,6 +148,10 @@ class LogbookController extends Controller
             'selectedService' => $defaultService,
             'selectedPosts' => $selectedPosts,
             'selectedPost' => $defaultPost,
+            'deepLinkLocation' => $deepLinkLocation,
+            'deepLinkRole' => $deepLinkRole,
+            'deepLinkActive' => $deepLinkActive,
+            'resetUrl' => $resetUrl,
             'activeIssues' => $activeIssues,
             'recentLogs' => $recentLogs,
             'loadIssuesError' => $loadIssuesError,
@@ -116,10 +166,7 @@ class LogbookController extends Controller
     {
         // Honeypot spam trap — silently pretend submission succeeded.
         if ($request->filled('website')) {
-            return redirect()->route('logbook.index')->with([
-                'submitted' => true,
-                'flagged' => false,
-            ]);
+            return $this->redirectAfterSubmit($request, false);
         }
 
         // Signed form-load timing check — blocks instant bot POSTs while
@@ -130,16 +177,13 @@ class LogbookController extends Controller
 
             if ($tokenStatus === 'expired') {
                 return redirect()
-                    ->route('logbook.index')
+                    ->to($this->resolveSubmitRedirectUrl($request))
                     ->withInput($request->except(['_token', '_form_token', 'website']))
                     ->withErrors(['form' => 'This page was open for a while and has been refreshed. Please click Submit again.']);
             }
 
             if ($tokenStatus !== 'valid') {
-                return redirect()->route('logbook.index')->with([
-                    'submitted' => true,
-                    'flagged' => false,
-                ]);
+                return $this->redirectAfterSubmit($request, false);
             }
         }
 
@@ -162,10 +206,7 @@ class LogbookController extends Controller
             ->first();
 
         if ($recentDuplicate !== null) {
-            return redirect()->route('logbook.index')->with([
-                'submitted' => true,
-                'flagged' => (bool) $recentDuplicate->is_issue,
-            ]);
+            return $this->redirectAfterSubmit($request, (bool) $recentDuplicate->is_issue);
         }
 
         if ($isIssue) {
@@ -195,9 +236,26 @@ class LogbookController extends Controller
             $log->recordNotificationResult($mailResult['sent'], $mailResult['error']);
         }
 
-        return redirect()->route('logbook.index')->with([
+        return $this->redirectAfterSubmit($request, $log->is_issue);
+    }
+
+    private function resolveSubmitRedirectUrl(Request $request): string
+    {
+        $presetLocation = TechLog::resolveServiceKey((string) $request->input('deep_link_location', ''));
+        $presetRole = $presetLocation !== null
+            ? TechLog::resolvePostKey($presetLocation, (string) $request->input('deep_link_role', ''))
+            : null;
+
+        return $presetLocation !== null
+            ? TechLog::deepLinkUrl($presetLocation, $presetRole)
+            : route('logbook.index');
+    }
+
+    private function redirectAfterSubmit(Request $request, bool $flagged): RedirectResponse
+    {
+        return redirect()->to($this->resolveSubmitRedirectUrl($request))->with([
             'submitted' => true,
-            'flagged' => $log->is_issue,
+            'flagged' => $flagged,
         ]);
     }
 

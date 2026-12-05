@@ -1,6 +1,17 @@
 @extends('layouts.logbook')
 
-@section('title', 'Tech Team Logbook — FPCA Tech')
+@php
+  $deepLinkPageTitle = 'Tech Team Logbook — FPCA Tech';
+  if ($deepLinkLocation !== null) {
+      $locationTitle = \App\Models\TechLog::serviceLabelFor($deepLinkLocation);
+      if ($deepLinkRole !== null) {
+          $locationTitle .= ' · '.\App\Models\TechLog::postLabelFor($deepLinkLocation, $deepLinkRole);
+      }
+      $deepLinkPageTitle = $locationTitle.' — Tech Team Logbook';
+  }
+@endphp
+
+@section('title', $deepLinkPageTitle)
 @section('heading', 'Tech Team Logbook')
 @section('subheading', 'Service & Rehearsal Notes')
 
@@ -32,7 +43,7 @@
           </p>
         </div>
       </div>
-      <a href="{{ route('logbook.index') }}" class="text-emerald-700 hover:text-emerald-900 font-bold text-lg leading-none px-1">&times;</a>
+      <a href="{{ $resetUrl }}" class="text-emerald-700 hover:text-emerald-900 font-bold text-lg leading-none px-1">&times;</a>
     </div>
   @endif
 
@@ -54,11 +65,32 @@
       <div class="border-b border-slate-100 pb-4 mb-5">
         <h2 class="text-lg font-bold text-slate-900">Log a Service or Rehearsal</h2>
         <p class="text-xs text-slate-500 mt-1">No login needed. Pick your location, role, and let us know how everything ran.</p>
+        @if ($deepLinkActive && ! $errors->any())
+          @php
+            $presetParts = [];
+            if ($deepLinkLocation !== null) {
+                $presetParts[] = \App\Models\TechLog::serviceLabelFor($deepLinkLocation);
+            }
+            if ($deepLinkRole !== null) {
+                $presetParts[] = \App\Models\TechLog::postLabelFor($deepLinkLocation ?? $selectedService, $deepLinkRole);
+            }
+          @endphp
+          <div id="deepLinkBanner" class="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs text-blue-900">
+            <span class="font-semibold">Pre-filled for {{ implode(' · ', $presetParts) }}</span>
+            <span class="text-blue-700/80">&bull; You can change this below anytime.</span>
+          </div>
+        @endif
       </div>
 
       <form method="POST" action="{{ route('logbook.store') }}" id="logbookForm" class="space-y-6">
         @csrf
         <input type="hidden" name="_form_token" value="{{ $formToken }}">
+        @if ($deepLinkLocation !== null)
+          <input type="hidden" name="deep_link_location" value="{{ $deepLinkLocation }}">
+          @if ($deepLinkRole !== null)
+            <input type="hidden" name="deep_link_role" value="{{ $deepLinkRole }}">
+          @endif
+        @endif
 
         <!-- Off-screen honeypot field -->
         <div style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;" aria-hidden="true">
@@ -392,6 +424,7 @@
     let userTouchedIssueCheckbox = @json($isIssueOld);
 
     const techPostContainer = document.getElementById('techPostContainer');
+    const deepLinkBanner = document.getElementById('deepLinkBanner');
     const isIssueCheckbox = document.getElementById('isIssueCheckbox');
     const issueDetailsGroup = document.getElementById('issueDetailsGroup');
     const submitBtn = document.getElementById('submitBtn');
@@ -399,6 +432,12 @@
     const tabRecent = document.getElementById('tabRecentEntries');
     const panelIssues = document.getElementById('panelActiveIssues');
     const panelRecent = document.getElementById('panelRecentEntries');
+
+    function hideDeepLinkBanner() {
+      if (deepLinkBanner) {
+        deepLinkBanner.classList.add('hidden');
+      }
+    }
 
     function renderPostsForService(serviceKey) {
       const svc = SERVICES_CONFIG[serviceKey];
@@ -419,7 +458,10 @@
         input.className = 'peer sr-only';
         input.required = true;
         input.checked = (postKey === selectedPostValue);
-        input.addEventListener('change', () => { selectedPostValue = postKey; });
+        input.addEventListener('change', () => {
+          selectedPostValue = postKey;
+          hideDeepLinkBanner();
+        });
 
         const span = document.createElement('span');
         span.className = 'inline-flex items-center px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-sm font-semibold text-slate-700 peer-checked:border-gray-900 peer-checked:bg-gray-900 peer-checked:text-white hover:border-slate-300 transition-all';
@@ -439,7 +481,17 @@
     }
 
     document.querySelectorAll('.service-radio').forEach((radio) => {
-      radio.addEventListener('change', (e) => renderPostsForService(e.target.value));
+      radio.addEventListener('change', (e) => {
+        hideDeepLinkBanner();
+        renderPostsForService(e.target.value);
+      });
+    });
+
+    techPostContainer.querySelectorAll('input[name="tech_post"]').forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        selectedPostValue = e.target.value;
+        hideDeepLinkBanner();
+      });
     });
 
     document.querySelectorAll('.outcome-radio').forEach((radio) => {

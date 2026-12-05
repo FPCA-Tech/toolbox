@@ -85,6 +85,12 @@ Route::middleware(EnsureLogbookAccess::class)->group(function (): void {
     Route::get('/logbook/{techLog}', [LogbookController::class, 'show'])
         ->whereNumber('techLog')
         ->name('logbook.show');
+    Route::get('/logbook/{location}/{role?}', [LogbookController::class, 'index'])
+        ->where([
+            'location' => '[A-Za-z0-9_-]+',
+            'role' => '[A-Za-z0-9_-]+',
+        ])
+        ->name('logbook.deep-link');
 });
 
 // -------------------------------------------------------------------------

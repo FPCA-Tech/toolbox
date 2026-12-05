@@ -136,6 +136,65 @@ class LogbookProtectionTest extends TestCase
             ->assertSee('?pin=4829');
     }
 
+    public function test_pin_gate_works_with_location_and_role_deep_links(): void
+    {
+        config(['toolbox.logbook.access_code' => '4829']);
+
+        // Unverified visitor on a deep link sees PIN prompt preserving the deep link target
+        $this->get('/logbook/sanctuary/audio')
+            ->assertOk()
+            ->assertSee('Enter Team PIN')
+            ->assertDontSee('Log a Service or Rehearsal')
+            ->assertSee('value="/logbook/sanctuary/audio"', false);
+
+        // Wrong PIN on a deep link returns 403 and does not set cookie
+        $this->get('/logbook/sanctuary/audio?pin=wrong')
+            ->assertForbidden()
+            ->assertSee('Enter Team PIN')
+            ->assertCookieMissing(EnsureLogbookAccess::COOKIE_NAME);
+
+        // Path location-only deep link with ?pin= auto-unlocks, sets cookie, and strips ?pin=
+        $this->get('/logbook/fellowship-hall?pin=4829')
+            ->assertRedirect('/logbook/fellowship-hall')
+            ->assertCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'));
+
+        // Path location + role deep link with ?pin= auto-unlocks and strips ?pin=
+        $this->get('/logbook/fellowship-hall/lighting?pin=4829')
+            ->assertRedirect('/logbook/fellowship-hall/lighting')
+            ->assertCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'));
+
+        // ?code= alias also works on deep links
+        $this->get('/logbook/chapel/livestream?code=4829')
+            ->assertRedirect('/logbook/chapel/livestream')
+            ->assertCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'));
+
+        // Query-parameter deep link preserves location & role while stripping ?pin=
+        $this->get('/logbook?location=sanctuary&role=audio&pin=4829')
+            ->assertRedirect('/logbook?location=sanctuary&role=audio')
+            ->assertCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'));
+
+        // Manual PIN unlock redirects back to the deep link
+        $this->post('/logbook/unlock', [
+            'code' => '4829',
+            'redirect_to' => '/logbook/sanctuary/audio',
+        ])
+            ->assertRedirect('/logbook/sanctuary/audio')
+            ->assertCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'));
+
+        // Subsequent visit with cookie lands pre-filled on the deep link
+        $this->withCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'))
+            ->get('/logbook/fellowship-hall/lighting')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', 'lighting')
+            ->assertSee('Pre-filled for Fellowship Hall · Lighting');
+
+        // Already-unlocked visitor scanning a ?pin= deep link still has ?pin= stripped cleanly
+        $this->withCookie(EnsureLogbookAccess::COOKIE_NAME, EnsureLogbookAccess::cookieValueFor('4829'))
+            ->get('/logbook/sanctuary/audio?pin=4829')
+            ->assertRedirect('/logbook/sanctuary/audio');
+    }
+
     public function test_too_fast_missing_and_tampered_form_tokens_are_silently_discarded(): void
     {
         Mail::fake();

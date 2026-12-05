@@ -232,4 +232,139 @@ class PublicLogbookTest extends TestCase
             ->assertSee('<li>Tested at soundcheck', false)
             ->assertDontSee('<script>alert(1)</script>', false);
     }
+
+    public function test_location_deep_links_prefill_location_and_limit_roles(): void
+    {
+        $this->get('/logbook/sanctuary')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'sanctuary')
+            ->assertViewHas('selectedPost', '')
+            ->assertViewHas('deepLinkLocation', 'sanctuary')
+            ->assertViewHas('deepLinkRole', null)
+            ->assertViewHas('selectedPosts', TechLog::services()['sanctuary']['posts'])
+            ->assertSee('Pre-filled for Sanctuary')
+            ->assertSee('Sanctuary — Tech Team Logbook');
+
+        $this->get('/logbook/fellowship-hall')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', '')
+            ->assertSee('Pre-filled for Fellowship Hall');
+
+        $this->get('/logbook/fellowship_hall')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', '');
+
+        $this->get('/logbook/chapel')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'chapel')
+            ->assertViewHas('selectedPost', '')
+            ->assertSee('Pre-filled for Chapel');
+    }
+
+    public function test_location_and_role_deep_links_prefill_both(): void
+    {
+        $this->get('/logbook/fellowship-hall/lighting')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', 'lighting')
+            ->assertViewHas('deepLinkLocation', 'fellowship_hall')
+            ->assertViewHas('deepLinkRole', 'lighting')
+            ->assertSee('Pre-filled for Fellowship Hall · Lighting')
+            ->assertSee('Fellowship Hall · Lighting — Tech Team Logbook');
+
+        $this->get('/logbook/sanctuary/slides')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'sanctuary')
+            ->assertViewHas('selectedPost', 'slides');
+
+        $this->get('/logbook/chapel/livestream')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'chapel')
+            ->assertViewHas('selectedPost', 'livestream');
+    }
+
+    public function test_query_parameter_deep_links_prefill_and_ignore_invalid_values(): void
+    {
+        $this->get('/logbook?location=sanctuary&role=audio')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'sanctuary')
+            ->assertViewHas('selectedPost', 'audio')
+            ->assertSee('Pre-filled for Sanctuary · Audio');
+
+        $this->get('/logbook?location=fellowship-hall')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', '');
+
+        // Invalid role for location is gracefully ignored on query params
+        $this->get('/logbook?location=sanctuary&role=lighting')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'sanctuary')
+            ->assertViewHas('selectedPost', '');
+
+        // Unknown location falls back to default
+        $this->get('/logbook?location=unknown')
+            ->assertOk()
+            ->assertViewHas('selectedService', 'fellowship_hall')
+            ->assertViewHas('selectedPost', '');
+    }
+
+    public function test_invalid_path_deep_links_return_404(): void
+    {
+        $this->get('/logbook/nonexistent')->assertNotFound();
+        $this->get('/logbook/sanctuary/lighting')->assertNotFound();
+        $this->get('/logbook/chapel/slides')->assertNotFound();
+        $this->get('/logbook/sanctuary/unknown')->assertNotFound();
+    }
+
+    public function test_submitting_from_deep_link_preserves_deep_link_and_validation_old_input(): void
+    {
+        Mail::fake();
+        $validToken = LogbookController::generateFormToken(now()->subSeconds(10)->timestamp);
+
+        $this->post('/logbook', [
+            '_form_token' => $validToken,
+            'deep_link_location' => 'sanctuary',
+            'deep_link_role' => 'audio',
+            'service_key' => 'sanctuary',
+            'tech_post' => 'audio',
+            'service_date' => now()->toDateString(),
+            'volunteer_name' => 'Jamie K.',
+            'outcome' => 'good',
+            'notes' => 'Sanctuary audio ran cleanly.',
+        ])->assertRedirect(route('logbook.deep-link', ['location' => 'sanctuary', 'role' => 'audio']))
+            ->assertSessionHas('submitted', true);
+
+        $this->post('/logbook', [
+            '_form_token' => $validToken,
+            'deep_link_location' => 'chapel',
+            'service_key' => 'chapel',
+            'tech_post' => 'livestream',
+            'service_date' => now()->toDateString(),
+            'volunteer_name' => 'Sam T.',
+            'outcome' => 'good',
+            'notes' => 'Chapel stream ran smoothly.',
+        ])->assertRedirect(route('logbook.deep-link', ['location' => 'chapel']))
+            ->assertSessionHas('submitted', true);
+
+        // Validation error preserves user's submitted location & role rather than resetting to deep link
+        $this->followingRedirects()
+            ->from('/logbook/sanctuary/audio')
+            ->post('/logbook', [
+                '_form_token' => $validToken,
+                'deep_link_location' => 'sanctuary',
+                'deep_link_role' => 'audio',
+                'service_key' => 'chapel',
+                'tech_post' => 'livestream',
+                'service_date' => now()->toDateString(),
+                'volunteer_name' => '', // Missing required name
+                'outcome' => 'good',
+                'notes' => 'Test note',
+            ])
+            ->assertOk()
+            ->assertViewHas('selectedService', 'chapel')
+            ->assertViewHas('selectedPost', 'livestream');
+    }
 }

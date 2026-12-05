@@ -4,48 +4,129 @@
   <div class="max-w-6xl mx-auto space-y-6">
 
     <!-- Public Link & Notification Bar -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Public Volunteer Form:</span>
-          @if (! empty($pinProtectionEnabled))
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-100 text-emerald-800">
-              PIN Auto-Unlock
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Public Volunteer Form:</span>
+            @if (! empty($pinProtectionEnabled))
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-100 text-emerald-800">
+                PIN Auto-Unlock
+              </span>
+            @endif
+            <code id="publicUrlText" class="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200 font-mono">
+              {{ $publicLogbookUrl }}
+            </code>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span class="font-semibold text-slate-600">Issue Alerts:</span>
+            <span class="{{ $mailerConfigured ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium' }}">
+              {{ $transportSummary }}
             </span>
-          @endif
-          <code id="publicUrlText" class="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200 font-mono">
-            {{ $publicLogbookUrl }}
-          </code>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span class="font-semibold text-slate-600">Issue Alerts:</span>
-          <span class="{{ $mailerConfigured ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium' }}">
-            {{ $transportSummary }}
-          </span>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button type="button" onclick="copyPublicUrl(this)"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer">
+            <span>Copy Volunteer Link</span>
+          </button>
+          <a href="{{ route('logbook.index') }}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-xs font-semibold text-white transition">
+            <span>Open Public Logbook</span>
+            <span>&nearr;</span>
+          </a>
+          @if ($mailerConfigured)
+            <form method="POST" action="{{ route('admin.logbook.test-email') }}" class="inline">
+              @csrf
+              @include('admin.logbook._filter-hidden-inputs')
+              <button type="submit"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition cursor-pointer">
+                <span>Send Test Email</span>
+              </button>
+            </form>
+          @endif
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-        <button type="button" onclick="copyPublicUrl(this)"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer">
-          <span>Copy Volunteer Link</span>
-        </button>
-        <a href="{{ route('logbook.index') }}" target="_blank" rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-xs font-semibold text-white transition">
-          <span>Open Public Logbook</span>
-          <span>&nearr;</span>
-        </a>
-        @if ($mailerConfigured)
-          <form method="POST" action="{{ route('admin.logbook.test-email') }}" class="inline">
-            @csrf
-            @include('admin.logbook._filter-hidden-inputs')
-            <button type="submit"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition cursor-pointer">
-              <span>Send Test Email</span>
-            </button>
-          </form>
-        @endif
-      </div>
+      <!-- Pre-filled Deep Links for QR Codes & Booth Bookmarks -->
+      <details class="mt-4 pt-3.5 border-t border-slate-100">
+        <summary class="text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer select-none">
+          Pre-filled Location &amp; Role Links (for QR codes &amp; booth bookmarks)
+        </summary>
+
+        <p class="text-xs text-slate-500 mt-2">
+          Copy any location link below to pre-select that room, or choose a specific role link to pre-fill both location and role.@if (! empty($pinProtectionEnabled)) Every copied link automatically includes the <code class="font-mono text-slate-700">?pin=</code> auto-unlock code.@endif
+        </p>
+
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+          @foreach ($deepLinkGroups as $group)
+            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border {{ $group['badge_classes'] }}">
+                    {{ $group['label'] }}
+                  </span>
+                  <p class="text-[11px] text-slate-500 mt-1">{{ $group['description'] }}</p>
+                </div>
+              </div>
+
+              <!-- Location-only link -->
+              <div class="rounded-lg bg-white border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Location Only</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button"
+                      data-copy-url="{{ $group['url'] }}"
+                      onclick="copyDeepLink(this)"
+                      class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition cursor-pointer">
+                      <span>Copy</span>
+                    </button>
+                    <a href="{{ $group['open_url'] }}" target="_blank" rel="noopener noreferrer"
+                      title="Open {{ $group['label'] }} form"
+                      class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 transition">
+                      &nearr;
+                    </a>
+                  </div>
+                </div>
+                <code class="block text-[11px] text-slate-600 font-mono truncate" title="{{ $group['url'] }}">
+                  {{ $group['path'] }}
+                </code>
+              </div>
+
+              <!-- Role-specific links -->
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">Location + Role</div>
+                <div class="divide-y divide-slate-200/70 rounded-lg border border-slate-200 bg-white overflow-hidden">
+                  @foreach ($group['roles'] as $roleLink)
+                    <div class="px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs font-semibold text-slate-800 truncate">{{ $roleLink['label'] }}</div>
+                        <code class="block text-[10px] text-slate-400 font-mono truncate" title="{{ $roleLink['url'] }}">
+                          {{ $roleLink['path'] }}
+                        </code>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button"
+                          data-copy-url="{{ $roleLink['url'] }}"
+                          onclick="copyDeepLink(this)"
+                          class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition cursor-pointer">
+                          <span>Copy</span>
+                        </button>
+                        <a href="{{ $roleLink['open_url'] }}" target="_blank" rel="noopener noreferrer"
+                          title="Open {{ $group['label'] }} — {{ $roleLink['label'] }} form"
+                          class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 transition">
+                          &nearr;
+                        </a>
+                      </div>
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            </div>
+          @endforeach
+        </div>
+      </details>
     </div>
 
     @if (session('status'))
@@ -439,8 +520,7 @@
 
 @push('scripts')
   <script>
-    function copyPublicUrl(buttonEl) {
-      const urlText = document.getElementById('publicUrlText').textContent.trim();
+    function copyWithFeedback(buttonEl, urlText) {
       window.copyTextToClipboard(urlText, () => {
         const span = buttonEl.querySelector('span');
         const original = span.textContent;
@@ -451,6 +531,18 @@
           buttonEl.classList.remove('border-emerald-400', 'text-emerald-700', 'bg-emerald-50');
         }, 2000);
       });
+    }
+
+    function copyPublicUrl(buttonEl) {
+      const urlText = document.getElementById('publicUrlText').textContent.trim();
+      copyWithFeedback(buttonEl, urlText);
+    }
+
+    function copyDeepLink(buttonEl) {
+      const urlText = buttonEl.dataset.copyUrl;
+      if (urlText) {
+        copyWithFeedback(buttonEl, urlText);
+      }
     }
   </script>
 @endpush
