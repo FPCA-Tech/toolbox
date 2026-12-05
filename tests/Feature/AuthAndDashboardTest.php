@@ -30,6 +30,8 @@ class AuthAndDashboardTest extends TestCase
             ->assertSee('Tech Director')
             ->assertSee('workspace')
             ->assertSee('QR code')
+            ->assertSee('<details', false)
+            ->assertSee('Shareable Redirect Links &amp; Website Embeds', false)
             ->assertSee('Website Embeds')
             ->assertSee('Recent Worship Services')
             ->assertSee(route('embed.worship-services'), false)
