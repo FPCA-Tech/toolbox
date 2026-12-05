@@ -138,6 +138,7 @@ class LogbookController extends Controller
         foreach ($services as $key => $svc) {
             $servicesForJs[$key] = [
                 'label' => $svc['label'],
+                'slug' => TechLog::serviceSlugFor($key),
                 'posts' => $svc['posts'],
             ];
         }
@@ -145,6 +146,7 @@ class LogbookController extends Controller
         return view('logbook.index', [
             'services' => $services,
             'servicesForJs' => $servicesForJs,
+            'logbookBasePath' => rtrim((string) parse_url(route('logbook.index'), PHP_URL_PATH), '/'),
             'selectedService' => $defaultService,
             'selectedPosts' => $selectedPosts,
             'selectedPost' => $defaultPost,
