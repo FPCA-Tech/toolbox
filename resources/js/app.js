@@ -502,26 +502,130 @@ document.addEventListener('click', async (event) => {
     }
 });
 
+async function uploadStandaloneDocImages(dropzone, files) {
+    const uploadUrl = dropzone.dataset.uploadUrl;
+    if (!uploadUrl) return;
+
+    const statusEl = dropzone.querySelector('[data-standalone-upload-status]');
+    const setStatus = (message, tone = 'info') => {
+        if (!statusEl) return;
+        const toneClasses = {
+            info: 'bg-blue-50 text-blue-800 border border-blue-200',
+            error: 'bg-red-50 text-red-800 border border-red-200',
+        };
+        statusEl.className = `rounded-lg px-3.5 py-2.5 text-xs font-medium ${toneClasses[tone] ?? toneClasses.info}`;
+        statusEl.textContent = message;
+    };
+
+    const imageFiles = Array.from(files || []).filter(isImageFile);
+    if (imageFiles.length === 0) {
+        setStatus('Please drop or choose an image file (PNG, JPG, GIF, or WebP).', 'error');
+        return;
+    }
+
+    const csrfToken =
+        dropzone.dataset.csrfToken ||
+        document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+        '';
+
+    for (let i = 0; i < imageFiles.length; i++) {
+        const file = imageFiles[i];
+        const displayName = file.name || 'pasted-image.png';
+        const progress = imageFiles.length > 1 ? ` (${i + 1} of ${imageFiles.length})` : '';
+        setStatus(`Uploading ${displayName}${progress}...`, 'info');
+
+        const formData = new FormData();
+        formData.append('image', file, displayName);
+
+        try {
+            const response = await fetch(uploadUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    Accept: 'application/json',
+                },
+                body: formData,
+            });
+
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.image) {
+                const msg =
+                    payload?.errors?.image?.[0] ||
+                    payload?.message ||
+                    `Could not upload ${displayName}.`;
+                setStatus(msg, 'error');
+                return;
+            }
+        } catch (err) {
+            console.error('Standalone doc image upload failed:', err);
+            setStatus(`Network error while uploading ${displayName}.`, 'error');
+            return;
+        }
+    }
+
+    window.location.reload();
+}
+
+document.addEventListener('click', (event) => {
+    const standaloneTrigger = event.target.closest('[data-standalone-upload-trigger]');
+    if (standaloneTrigger) {
+        const dropzone = standaloneTrigger.closest('[data-standalone-dropzone]');
+        dropzone?.querySelector('[data-standalone-image-upload]')?.click();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const standaloneTrigger = event.target.closest('[data-standalone-upload-trigger]');
+    if (standaloneTrigger) {
+        event.preventDefault();
+        const dropzone = standaloneTrigger.closest('[data-standalone-dropzone]');
+        dropzone?.querySelector('[data-standalone-image-upload]')?.click();
+    }
+});
+
 document.addEventListener('change', (event) => {
     const fileInput = event.target.closest('[data-doc-image-input]');
-    if (!fileInput || !fileInput.files?.length) return;
-
-    const editor = fileInput.closest('[data-markdown-editor]');
-    if (editor) {
-        uploadDocImages(editor, fileInput.files);
+    if (fileInput && fileInput.files?.length) {
+        const editor = fileInput.closest('[data-markdown-editor]');
+        if (editor) {
+            uploadDocImages(editor, fileInput.files);
+        }
+        fileInput.value = '';
+        return;
     }
-    fileInput.value = '';
+
+    const standaloneInput = event.target.closest('[data-standalone-image-upload]');
+    if (standaloneInput && standaloneInput.files?.length) {
+        const dropzone = standaloneInput.closest('[data-standalone-dropzone]');
+        if (dropzone) {
+            uploadStandaloneDocImages(dropzone, standaloneInput.files);
+        }
+        standaloneInput.value = '';
+    }
 });
 
 document.addEventListener('paste', (event) => {
+    if (!event.clipboardData) return;
+
     const textarea = event.target.closest('[data-markdown-textarea]');
     const editor = textarea?.closest('[data-markdown-editor][data-doc-image-upload-url]');
-    if (!editor || !event.clipboardData) return;
+    if (editor) {
+        const imageFiles = extractDroppedFiles(event.clipboardData).filter(isImageFile);
+        if (imageFiles.length > 0) {
+            event.preventDefault();
+            uploadDocImages(editor, imageFiles);
+        }
+        return;
+    }
 
-    const imageFiles = extractDroppedFiles(event.clipboardData).filter(isImageFile);
-    if (imageFiles.length > 0) {
-        event.preventDefault();
-        uploadDocImages(editor, imageFiles);
+    const standaloneDropzone = document.querySelector('[data-standalone-dropzone]');
+    if (standaloneDropzone) {
+        const imageFiles = extractDroppedFiles(event.clipboardData).filter(isImageFile);
+        if (imageFiles.length > 0) {
+            event.preventDefault();
+            uploadStandaloneDocImages(standaloneDropzone, imageFiles);
+        }
     }
 });
 
@@ -545,12 +649,22 @@ function clearActiveDropzone() {
     }
 }
 
+function hasAnyDocDropzoneOnPage() {
+    return Boolean(
+        document.querySelector('[data-markdown-editor][data-doc-image-upload-url], [data-standalone-dropzone]'),
+    );
+}
+
 function findDocDropzone(target) {
     const element = target instanceof Element ? target : target?.parentElement;
-    const dropzone = element?.closest('[data-doc-dropzone]');
-    if (!dropzone) return null;
+    if (!element) return null;
 
-    return dropzone.closest('[data-markdown-editor][data-doc-image-upload-url]') ? dropzone : null;
+    const editorDropzone = element.closest('[data-doc-dropzone]');
+    if (editorDropzone?.closest('[data-markdown-editor][data-doc-image-upload-url]')) {
+        return editorDropzone;
+    }
+
+    return element.closest('[data-standalone-dropzone]');
 }
 
 document.addEventListener('dragenter', (event) => {
@@ -580,8 +694,8 @@ document.addEventListener('dragover', (event) => {
         return;
     }
 
-    // Prevent accidental file navigation when dragging near a documentation editor.
-    if (document.querySelector('[data-markdown-editor][data-doc-image-upload-url]')) {
+    // Prevent accidental file navigation when dragging near a documentation dropzone.
+    if (hasAnyDocDropzoneOnPage()) {
         event.preventDefault();
         event.dataTransfer.dropEffect = 'none';
         clearActiveDropzone();
@@ -609,6 +723,11 @@ document.addEventListener('drop', (event) => {
         event.stopPropagation();
         clearActiveDropzone();
 
+        if (dropzone.matches('[data-standalone-dropzone]')) {
+            uploadStandaloneDocImages(dropzone, files);
+            return;
+        }
+
         const editor = dropzone.closest('[data-markdown-editor][data-doc-image-upload-url]');
         if (editor) {
             uploadDocImages(editor, files);
@@ -616,7 +735,7 @@ document.addEventListener('drop', (event) => {
         return;
     }
 
-    if (files.length > 0 && document.querySelector('[data-markdown-editor][data-doc-image-upload-url]')) {
+    if (files.length > 0 && hasAnyDocDropzoneOnPage()) {
         event.preventDefault();
         clearActiveDropzone();
     }
