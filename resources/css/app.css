@@ -102,8 +102,25 @@
 
   .markdown-content li > ul,
   .markdown-content li > ol {
-    margin-top: 0.2rem;
-    margin-bottom: 0.2rem;
+    margin-top: 0.25rem;
+    margin-bottom: 0.25rem;
+    padding-left: 1.35rem;
+  }
+
+  .markdown-content ul ul {
+    list-style-type: circle;
+  }
+
+  .markdown-content ul ul ul {
+    list-style-type: square;
+  }
+
+  .markdown-content ol ol {
+    list-style-type: lower-alpha;
+  }
+
+  .markdown-content ol ol ol {
+    list-style-type: lower-roman;
   }
 
   .markdown-content ul:has(> li > input[type='checkbox']) {
