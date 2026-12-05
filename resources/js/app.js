@@ -113,8 +113,14 @@ function applyMarkdownAction(textarea, action) {
         case 'italic':
             wrap('*', '*', 'italic text');
             break;
+        case 'h2':
+            prefixLines('## ', 'Section heading');
+            break;
         case 'heading':
             prefixLines('### ', 'Section heading');
+            break;
+        case 'quote':
+            prefixLines('> ', 'Note or callout');
             break;
         case 'ul':
             prefixLines('- ', 'List item');
@@ -155,9 +161,14 @@ function renderMarkdownPreview(editor) {
     }
 
     const html = renderMarkdownToHtml(textarea.value);
+    const isDocsPreview = previewPane.dataset.previewStyle === 'docs';
+    const wrapperClasses = isDocsPreview
+        ? 'markdown-content markdown-content--docs text-slate-800'
+        : 'markdown-content text-xs sm:text-sm text-slate-800';
+
     previewPane.innerHTML = html
-        ? `<div class="markdown-content text-xs sm:text-sm text-slate-800">${html}</div>`
-        : '<p class="text-slate-400 italic text-xs">Nothing to preview yet. Write some notes in Markdown first.</p>';
+        ? `<div class="${wrapperClasses}">${html}</div>`
+        : '<p class="text-slate-400 italic text-xs">Nothing to preview yet. Write some content in Markdown first.</p>';
 }
 
 function switchMarkdownEditorTab(editor, mode) {
@@ -233,4 +244,283 @@ document.addEventListener('keydown', (event) => {
         event.preventDefault();
         applyMarkdownAction(textarea, 'italic');
     }
+});
+
+function insertTextAtCursor(textarea, snippet) {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? textarea.value.length;
+    const needsLeadingNewline = start > 0 && textarea.value[start - 1] !== '\n';
+    const needsTrailingNewline = end < textarea.value.length && textarea.value[end] !== '\n';
+    const replacement = `${needsLeadingNewline ? '\n\n' : ''}${snippet}${needsTrailingNewline ? '\n\n' : '\n'}`;
+
+    textarea.setRangeText(replacement, start, end, 'end');
+    textarea.focus();
+}
+
+function showDocUploadStatus(editor, message, tone = 'info') {
+    const statusEl = editor.querySelector('[data-doc-upload-status]');
+    if (!statusEl) return;
+
+    const toneClasses = {
+        info: 'bg-blue-50 text-blue-800 border-blue-200',
+        success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        error: 'bg-red-50 text-red-800 border-red-200',
+    };
+
+    statusEl.className = `px-3.5 py-2 text-xs font-medium border-b ${toneClasses[tone] ?? toneClasses.info}`;
+    statusEl.textContent = message;
+
+    clearTimeout(statusEl._hideTimer);
+    if (tone === 'success') {
+        statusEl._hideTimer = setTimeout(() => {
+            statusEl.classList.add('hidden');
+        }, 3000);
+    }
+}
+
+function escapeAttr(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function prependImageToLibrary(editor, image) {
+    const grid = editor.querySelector('[data-doc-library-grid]');
+    if (!grid || !image) return;
+
+    grid.querySelector('[data-doc-library-empty]')?.remove();
+
+    const card = document.createElement('div');
+    card.dataset.docLibraryItem = String(image.id);
+    card.className = 'group relative rounded-lg border border-slate-200 bg-white overflow-hidden';
+    card.innerHTML = `
+        <button type="button" data-doc-insert-markdown="${escapeAttr(image.markdown)}" class="block w-full text-left cursor-pointer focus:outline-none">
+            <div class="aspect-video bg-slate-100 overflow-hidden">
+                <img src="${escapeAttr(image.url)}" alt="${escapeAttr(image.alt_text)}" class="w-full h-full object-cover group-hover:scale-105 transition">
+            </div>
+            <div class="px-2 py-1.5">
+                <p class="text-[10px] font-semibold text-slate-700 truncate" title="${escapeAttr(image.original_name)}">${escapeAttr(image.original_name)}</p>
+                <p class="text-[10px] text-blue-600 font-semibold">Click to insert</p>
+            </div>
+        </button>
+        <button type="button" data-doc-delete-image="${escapeAttr(image.delete_url)}" data-doc-image-id="${escapeAttr(image.id)}" title="Delete photo" class="absolute top-1 right-1 h-5 w-5 rounded-full bg-slate-900/75 hover:bg-red-600 text-white text-xs leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">&times;</button>
+    `;
+
+    grid.prepend(card);
+}
+
+async function uploadDocImages(editor, files) {
+    const uploadUrl = editor.dataset.docImageUploadUrl;
+    const textarea = editor.querySelector('[data-markdown-textarea]');
+    if (!uploadUrl || !textarea) return;
+
+    const imageFiles = Array.from(files || []).filter((file) => file && file.type && file.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
+        showDocUploadStatus(editor, 'Please drop or choose an image file (PNG, JPG, GIF, or WebP).', 'error');
+        return;
+    }
+
+    const csrfToken =
+        editor.dataset.csrfToken ||
+        document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+        '';
+    const docPageId = editor.dataset.docPageId || '';
+
+    let uploadedCount = 0;
+
+    for (const file of imageFiles) {
+        const displayName = file.name || 'pasted-image.png';
+        showDocUploadStatus(editor, `Uploading ${displayName}...`, 'info');
+
+        const formData = new FormData();
+        formData.append('image', file, displayName);
+        if (docPageId) {
+            formData.append('doc_page_id', docPageId);
+        }
+
+        try {
+            const response = await fetch(uploadUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    Accept: 'application/json',
+                },
+                body: formData,
+            });
+
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.image) {
+                const msg =
+                    payload?.errors?.image?.[0] ||
+                    payload?.message ||
+                    `Could not upload ${displayName}.`;
+                showDocUploadStatus(editor, msg, 'error');
+                return;
+            }
+
+            switchMarkdownEditorTab(editor, 'write');
+            insertTextAtCursor(textarea, payload.image.markdown);
+            prependImageToLibrary(editor, payload.image);
+            uploadedCount++;
+        } catch (err) {
+            console.error('Doc image upload failed:', err);
+            showDocUploadStatus(editor, `Network error while uploading ${displayName}.`, 'error');
+            return;
+        }
+    }
+
+    if (uploadedCount > 0) {
+        showDocUploadStatus(
+            editor,
+            uploadedCount === 1
+                ? 'Photo uploaded and inserted into your Markdown!'
+                : `${uploadedCount} photos uploaded and inserted into your Markdown!`,
+            'success',
+        );
+    }
+}
+
+document.addEventListener('click', async (event) => {
+    const uploadTrigger = event.target.closest('[data-doc-upload-trigger]');
+    if (uploadTrigger) {
+        const editor = uploadTrigger.closest('[data-markdown-editor]');
+        editor?.querySelector('[data-doc-image-input]')?.click();
+        return;
+    }
+
+    const libraryToggle = event.target.closest('[data-doc-library-toggle]');
+    if (libraryToggle) {
+        const editor = libraryToggle.closest('[data-markdown-editor]');
+        const panel = editor?.querySelector('[data-doc-library-panel]');
+        if (panel) {
+            panel.classList.toggle('hidden');
+        }
+        return;
+    }
+
+    const insertBtn = event.target.closest('[data-doc-insert-markdown]');
+    if (insertBtn) {
+        const editor = insertBtn.closest('[data-markdown-editor]');
+        const textarea = editor?.querySelector('[data-markdown-textarea]');
+        if (editor && textarea) {
+            switchMarkdownEditorTab(editor, 'write');
+            insertTextAtCursor(textarea, insertBtn.dataset.docInsertMarkdown);
+            showDocUploadStatus(editor, 'Photo inserted into your Markdown.', 'success');
+        }
+        return;
+    }
+
+    const deleteBtn = event.target.closest('[data-doc-delete-image]');
+    if (deleteBtn) {
+        event.stopPropagation();
+        if (!window.confirm('Delete this photo from the server? Any pages linking to it will show a broken image.')) {
+            return;
+        }
+
+        const editor = deleteBtn.closest('[data-markdown-editor]');
+        const csrfToken =
+            editor?.dataset.csrfToken ||
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+            '';
+
+        try {
+            const response = await fetch(deleteBtn.dataset.docDeleteImage, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    Accept: 'application/json',
+                },
+            });
+
+            if (response.ok) {
+                deleteBtn.closest('[data-doc-library-item]')?.remove();
+                const grid = editor?.querySelector('[data-doc-library-grid]');
+                if (grid && grid.querySelectorAll('[data-doc-library-item]').length === 0) {
+                    grid.innerHTML =
+                        '<p data-doc-library-empty class="col-span-full text-xs text-slate-500 italic py-4 text-center">No photos uploaded yet. Click <strong>Add Photo</strong>, drag an image here, or paste a screenshot!</p>';
+                }
+                if (editor) {
+                    showDocUploadStatus(editor, 'Photo deleted from library.', 'success');
+                }
+            }
+        } catch (err) {
+            console.error('Failed to delete doc image:', err);
+        }
+    }
+});
+
+document.addEventListener('change', (event) => {
+    const fileInput = event.target.closest('[data-doc-image-input]');
+    if (!fileInput || !fileInput.files?.length) return;
+
+    const editor = fileInput.closest('[data-markdown-editor]');
+    if (editor) {
+        uploadDocImages(editor, fileInput.files);
+    }
+    fileInput.value = '';
+});
+
+document.addEventListener('paste', (event) => {
+    const textarea = event.target.closest('[data-markdown-textarea]');
+    const editor = textarea?.closest('[data-markdown-editor][data-doc-image-upload-url]');
+    if (!editor || !event.clipboardData?.items) return;
+
+    const imageFiles = [];
+    for (const item of event.clipboardData.items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+                imageFiles.push(file);
+            }
+        }
+    }
+
+    if (imageFiles.length > 0) {
+        event.preventDefault();
+        uploadDocImages(editor, imageFiles);
+    }
+});
+
+document.querySelectorAll('[data-markdown-editor][data-doc-image-upload-url]').forEach((editor) => {
+    const dropzone = editor.querySelector('[data-doc-dropzone]');
+    if (!dropzone) return;
+
+    let dragDepth = 0;
+
+    const setHighlight = (active) => {
+        dropzone.classList.toggle('ring-2', active);
+        dropzone.classList.toggle('ring-blue-500', active);
+        dropzone.classList.toggle('border-blue-500', active);
+    };
+
+    dropzone.addEventListener('dragenter', (event) => {
+        if (!event.dataTransfer?.types?.includes('Files')) return;
+        event.preventDefault();
+        dragDepth++;
+        setHighlight(true);
+    });
+
+    dropzone.addEventListener('dragover', (event) => {
+        if (!event.dataTransfer?.types?.includes('Files')) return;
+        event.preventDefault();
+    });
+
+    dropzone.addEventListener('dragleave', (event) => {
+        if (!event.dataTransfer?.types?.includes('Files')) return;
+        event.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+            setHighlight(false);
+        }
+    });
+
+    dropzone.addEventListener('drop', (event) => {
+        if (!event.dataTransfer?.files?.length) return;
+        event.preventDefault();
+        dragDepth = 0;
+        setHighlight(false);
+        uploadDocImages(editor, event.dataTransfer.files);
+    });
 });
