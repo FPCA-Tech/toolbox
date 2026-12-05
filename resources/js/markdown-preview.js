@@ -115,6 +115,106 @@ function parseTableCells(line) {
         .map((cell) => cell.trim());
 }
 
+function countIndent(whitespace) {
+    let width = 0;
+    for (const ch of whitespace) {
+        width += ch === '\t' ? 4 : 1;
+    }
+    return width;
+}
+
+function matchListItem(line) {
+    if (typeof line !== 'string') return null;
+
+    const ulMatch = line.match(/^([ \t]*)([-*+])([ \t]+)(.*)$/);
+    if (ulMatch) {
+        const indent = countIndent(ulMatch[1]);
+        const contentIndent = indent + ulMatch[2].length + countIndent(ulMatch[3]);
+        return {
+            indent,
+            contentIndent,
+            type: 'ul',
+            rawContent: ulMatch[4],
+        };
+    }
+
+    const olMatch = line.match(/^([ \t]*)(\d+\.)([ \t]+)(.*)$/);
+    if (olMatch) {
+        const indent = countIndent(olMatch[1]);
+        const contentIndent = indent + olMatch[2].length + countIndent(olMatch[3]);
+        return {
+            indent,
+            contentIndent,
+            type: 'ol',
+            rawContent: olMatch[4],
+        };
+    }
+
+    return null;
+}
+
+function renderListItemBody(item) {
+    if (item.type === 'ul') {
+        const taskMatch = item.rawContent.match(/^\[([ xX])\]\s*(.*)$/);
+        if (taskMatch) {
+            const checkedAttr = taskMatch[1].toLowerCase() === 'x' ? ' checked=""' : '';
+            return `<input${checkedAttr} disabled="" type="checkbox"> ${renderInlineMarkdown(taskMatch[2])}`;
+        }
+    }
+
+    return renderInlineMarkdown(item.rawContent);
+}
+
+function parseListBlock(lines, startIndex) {
+    const first = matchListItem(lines[startIndex]);
+    if (!first) {
+        return { html: '', nextIndex: startIndex };
+    }
+
+    const listType = first.type;
+    const baseIndent = first.indent;
+    const items = [];
+    let i = startIndex;
+
+    while (i < lines.length) {
+        const current = matchListItem(lines[i]);
+        if (!current) {
+            break;
+        }
+
+        if (current.indent < baseIndent) {
+            break;
+        }
+
+        if (current.indent === baseIndent && current.type !== listType) {
+            break;
+        }
+
+        let innerHtml = renderListItemBody(current);
+        i++;
+
+        while (i < lines.length) {
+            const next = matchListItem(lines[i]);
+            if (!next || next.indent < current.contentIndent) {
+                break;
+            }
+            const nested = parseListBlock(lines, i);
+            if (nested.nextIndex === i) {
+                break;
+            }
+            innerHtml += nested.html;
+            i = nested.nextIndex;
+        }
+
+        items.push(`<li>${innerHtml}</li>`);
+    }
+
+    return {
+        html: `<${listType}>${items.join('')}</${listType}>`,
+        nextIndex: i,
+    };
+}
+
 function isBlockStarter(lines, index) {
     const line = lines[index];
     if (line === undefined) return false;
@@ -219,35 +319,11 @@ export function renderMarkdownToHtml(markdown) {
             continue;
         }
 
-        // Unordered list / GFM task list
-        if (/^\s*[-*+]\s+/.test(line)) {
-            const items = [];
-            while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-                const rawItem = lines[i].replace(/^\s*[-*+]\s+/, '');
-                const taskMatch = rawItem.match(/^\[([ xX])\]\s*(.*)$/);
-                if (taskMatch) {
-                    const checkedAttr = taskMatch[1].toLowerCase() === 'x' ? ' checked=""' : '';
-                    items.push(
-                        `<li><input${checkedAttr} disabled="" type="checkbox"> ${renderInlineMarkdown(taskMatch[2])}</li>`,
-                    );
-                } else {
-                    items.push(`<li>${renderInlineMarkdown(rawItem)}</li>`);
-                }
-                i++;
-            }
-            blocks.push(`<ul>${items.join('')}</ul>`);
-            continue;
-        }
-
-        // Ordered list
-        if (/^\s*\d+\.\s+/.test(line)) {
-            const items = [];
-            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-                const rawItem = lines[i].replace(/^\s*\d+\.\s+/, '');
-                items.push(`<li>${renderInlineMarkdown(rawItem)}</li>`);
-                i++;
-            }
-            blocks.push(`<ol>${items.join('')}</ol>`);
+        // Unordered, ordered, or nested list / GFM task list
+        if (matchListItem(line)) {
+            const parsed = parseListBlock(lines, i);
+            blocks.push(parsed.html);
+            i = parsed.nextIndex;
             continue;
         }
 
