@@ -35,20 +35,38 @@ window.toggleSidebar = function toggleSidebar() {
 };
 
 window.copyTextToClipboard = function copyTextToClipboard(text, onSuccess) {
-    if (!navigator.clipboard) {
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard
+            .writeText(text)
+            .then(() => {
+                if (typeof onSuccess === 'function') {
+                    onSuccess();
+                }
+            })
+            .catch((err) => {
+                console.error('Clipboard copy failed:', err);
+            });
+
         return;
     }
 
-    navigator.clipboard
-        .writeText(text)
-        .then(() => {
-            if (typeof onSuccess === 'function') {
-                onSuccess();
-            }
-        })
-        .catch((err) => {
-            console.error('Clipboard copy failed:', err);
-        });
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    try {
+        if (document.execCommand('copy') && typeof onSuccess === 'function') {
+            onSuccess();
+        }
+    } catch (err) {
+        console.error('Fallback clipboard copy failed:', err);
+    } finally {
+        document.body.removeChild(textarea);
+    }
 };
 
 function applyMarkdownAction(textarea, action) {

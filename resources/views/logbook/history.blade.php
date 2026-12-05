@@ -1,4 +1,4 @@
-@extends('layouts.logbook', ['logoLinksHome' => true])
+@extends('layouts.logbook')
 
 @section('title', 'Logbook History — FPCA Tech')
 @section('heading', 'Tech Team Logbook History')

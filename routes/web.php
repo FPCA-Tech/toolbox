@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\LogbookController as AdminLogbookController;
 use App\Http\Controllers\Admin\RedirectLinkController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LogbookController;
 use App\Http\Controllers\MailchimpSanitizerController;
 use App\Http\Controllers\RedirectResolverController;
@@ -11,6 +12,11 @@ use App\Http\Controllers\WorshipServicesGalleryController;
 use App\Http\Middleware\EnsureLogbookAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// -------------------------------------------------------------------------
+// Public Landing Page
+// -------------------------------------------------------------------------
+Route::get('/', [LandingController::class, 'index'])->name('home');
 
 // -------------------------------------------------------------------------
 // Authentication
@@ -28,7 +34,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Authenticated Toolbox Dashboard & Admin Tools
 // -------------------------------------------------------------------------
 Route::middleware('auth')->group(function (): void {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/admin', [DashboardController::class, 'index'])->name('dashboard');
 
     // Link Redirect Manager
     Route::get('/tools/links', [RedirectLinkController::class, 'index'])->name('admin.links.index');

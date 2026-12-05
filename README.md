@@ -15,6 +15,11 @@ A Laravel web application for the First Presbyterian Church Allentown (FPCA) Tec
 
 ## Available Tools & Routes
 
+### Public Landing Page & Admin Dashboard
+
+- **Public Landing Page (`/`):** No login required. Lists public-facing tools (Tech Team Logbook with PIN/access guidance, Recent Worship Services Gallery) and copyable quick links to permanent `/redirect/*` shortlinks (`livestream`, `arabic-livestream`, `announcements`).
+- **Admin Dashboard (`/admin`):** Behind authentication (`auth` middleware). Entry point for Tech Director / admin tools (`/tools/links`, `/tools/logbook`, etc.).
+
 ### 1. Tech Team Logbook & Issue Tracker
 
 A public-facing logbook for volunteers, pastors, and staff paired with an authenticated issue tracker for the Tech Director.

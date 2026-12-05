@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noai, noimageai">
-  <title>Login — FPCA Tech Tools</title>
+  <title>Admin Login — FPCA Tech Tools</title>
   @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -13,10 +13,10 @@
 
   <div class="w-full max-w-md">
     <div class="text-center mb-4">
-      <div class="inline-flex items-center justify-center rounded-xl bg-gray-900 text-white text-2xl font-bold shadow-md mb-3 p-2">
+      <a href="{{ route('home') }}" class="inline-flex items-center justify-center rounded-xl bg-gray-900 text-white text-2xl font-bold shadow-md mb-3 p-2 hover:bg-gray-800 transition">
         <img src="{{ asset('assets/images/logo.png') }}" alt="FPCA Tech Tools" class="h-20 w-auto">
-      </div>
-      <h1 class="text-2xl font-extrabold tracking-tight text-gray-900 sr-only">FPCA Tech Tools</h1>
+      </a>
+      <h1 class="text-2xl font-extrabold tracking-tight text-gray-900 sr-only">FPCA Tech Tools Admin Login</h1>
     </div>
 
     <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200/80">
@@ -59,7 +59,14 @@
       </form>
     </div>
 
-    <div class="text-center mt-6 text-xs text-slate-400 font-medium">
+    <div class="text-center mt-5">
+      <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+        <span aria-hidden="true">&larr;</span>
+        <span>Back to Public Tools</span>
+      </a>
+    </div>
+
+    <div class="text-center mt-4 text-xs text-slate-400 font-medium">
       <a href="https://fpcallentown.org" target="_blank" rel="noopener noreferrer" class="hover:text-slate-600 transition hover:underline">
         &copy; {{ now()->year }} First Presbyterian Church Allentown
       </a>

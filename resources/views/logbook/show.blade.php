@@ -1,4 +1,4 @@
-@extends('layouts.logbook', ['logoLinksHome' => true])
+@extends('layouts.logbook')
 
 @section('title', $entry ? "Log Entry #{$entry->id} — FPCA Tech" : 'Entry Not Found — FPCA Tech')
 @section('heading', 'Tech Team Logbook')
