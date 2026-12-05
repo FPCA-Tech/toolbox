@@ -311,12 +311,63 @@ function prependImageToLibrary(editor, image) {
     grid.prepend(card);
 }
 
+function isImageFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith('image/')) {
+        return true;
+    }
+
+    return /\.(?:jpe?g|png|gif|webp)$/i.test(file.name || '');
+}
+
+function extractDroppedFiles(dataTransfer) {
+    if (!dataTransfer) return [];
+
+    if (dataTransfer.files && dataTransfer.files.length > 0) {
+        return Array.from(dataTransfer.files);
+    }
+
+    if (dataTransfer.items && dataTransfer.items.length > 0) {
+        const files = [];
+        for (const item of dataTransfer.items) {
+            if (item.kind === 'file') {
+                const file = item.getAsFile();
+                if (file) {
+                    files.push(file);
+                }
+            }
+        }
+        return files;
+    }
+
+    return [];
+}
+
+function hasDraggedFiles(dataTransfer) {
+    if (!dataTransfer) return false;
+
+    const types = dataTransfer.types ? Array.from(dataTransfer.types) : [];
+    if (types.includes('Files') || types.includes('application/x-moz-file')) {
+        return true;
+    }
+
+    if (dataTransfer.files && dataTransfer.files.length > 0) {
+        return true;
+    }
+
+    if (dataTransfer.items && dataTransfer.items.length > 0) {
+        return Array.from(dataTransfer.items).some((item) => item.kind === 'file');
+    }
+
+    return false;
+}
+
 async function uploadDocImages(editor, files) {
     const uploadUrl = editor.dataset.docImageUploadUrl;
     const textarea = editor.querySelector('[data-markdown-textarea]');
     if (!uploadUrl || !textarea) return;
 
-    const imageFiles = Array.from(files || []).filter((file) => file && file.type && file.type.startsWith('image/'));
+    const imageFiles = Array.from(files || []).filter(isImageFile);
     if (imageFiles.length === 0) {
         showDocUploadStatus(editor, 'Please drop or choose an image file (PNG, JPG, GIF, or WebP).', 'error');
         return;
@@ -465,62 +516,108 @@ document.addEventListener('change', (event) => {
 document.addEventListener('paste', (event) => {
     const textarea = event.target.closest('[data-markdown-textarea]');
     const editor = textarea?.closest('[data-markdown-editor][data-doc-image-upload-url]');
-    if (!editor || !event.clipboardData?.items) return;
+    if (!editor || !event.clipboardData) return;
 
-    const imageFiles = [];
-    for (const item of event.clipboardData.items) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-            const file = item.getAsFile();
-            if (file) {
-                imageFiles.push(file);
-            }
-        }
-    }
-
+    const imageFiles = extractDroppedFiles(event.clipboardData).filter(isImageFile);
     if (imageFiles.length > 0) {
         event.preventDefault();
         uploadDocImages(editor, imageFiles);
     }
 });
 
-document.querySelectorAll('[data-markdown-editor][data-doc-image-upload-url]').forEach((editor) => {
-    const dropzone = editor.querySelector('[data-doc-dropzone]');
+let activeDropzone = null;
+
+function setDropzoneActive(dropzone, active) {
     if (!dropzone) return;
+    dropzone.classList.toggle('ring-2', active);
+    dropzone.classList.toggle('ring-blue-500', active);
+    dropzone.classList.toggle('border-blue-500', active);
+    const overlay = dropzone.querySelector('[data-doc-drop-overlay]');
+    if (overlay) {
+        overlay.classList.toggle('hidden', !active);
+    }
+}
 
-    let dragDepth = 0;
+function clearActiveDropzone() {
+    if (activeDropzone) {
+        setDropzoneActive(activeDropzone, false);
+        activeDropzone = null;
+    }
+}
 
-    const setHighlight = (active) => {
-        dropzone.classList.toggle('ring-2', active);
-        dropzone.classList.toggle('ring-blue-500', active);
-        dropzone.classList.toggle('border-blue-500', active);
-    };
+function findDocDropzone(target) {
+    const element = target instanceof Element ? target : target?.parentElement;
+    const dropzone = element?.closest('[data-doc-dropzone]');
+    if (!dropzone) return null;
 
-    dropzone.addEventListener('dragenter', (event) => {
-        if (!event.dataTransfer?.types?.includes('Files')) return;
+    return dropzone.closest('[data-markdown-editor][data-doc-image-upload-url]') ? dropzone : null;
+}
+
+document.addEventListener('dragenter', (event) => {
+    const dropzone = findDocDropzone(event.target);
+    if (!dropzone || !hasDraggedFiles(event.dataTransfer)) return;
+
+    event.preventDefault();
+    if (activeDropzone && activeDropzone !== dropzone) {
+        setDropzoneActive(activeDropzone, false);
+    }
+    activeDropzone = dropzone;
+    setDropzoneActive(dropzone, true);
+});
+
+document.addEventListener('dragover', (event) => {
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+
+    const dropzone = findDocDropzone(event.target);
+    if (dropzone) {
         event.preventDefault();
-        dragDepth++;
-        setHighlight(true);
-    });
-
-    dropzone.addEventListener('dragover', (event) => {
-        if (!event.dataTransfer?.types?.includes('Files')) return;
-        event.preventDefault();
-    });
-
-    dropzone.addEventListener('dragleave', (event) => {
-        if (!event.dataTransfer?.types?.includes('Files')) return;
-        event.preventDefault();
-        dragDepth = Math.max(0, dragDepth - 1);
-        if (dragDepth === 0) {
-            setHighlight(false);
+        event.dataTransfer.dropEffect = 'copy';
+        if (activeDropzone !== dropzone) {
+            clearActiveDropzone();
+            activeDropzone = dropzone;
+            setDropzoneActive(dropzone, true);
         }
-    });
+        return;
+    }
 
-    dropzone.addEventListener('drop', (event) => {
-        if (!event.dataTransfer?.files?.length) return;
+    // Prevent accidental file navigation when dragging near a documentation editor.
+    if (document.querySelector('[data-markdown-editor][data-doc-image-upload-url]')) {
         event.preventDefault();
-        dragDepth = 0;
-        setHighlight(false);
-        uploadDocImages(editor, event.dataTransfer.files);
-    });
+        event.dataTransfer.dropEffect = 'none';
+        clearActiveDropzone();
+    }
+});
+
+document.addEventListener('dragleave', (event) => {
+    if (!activeDropzone) return;
+    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!related || !activeDropzone.contains(related)) {
+        clearActiveDropzone();
+    }
+});
+
+document.addEventListener('dragend', () => {
+    clearActiveDropzone();
+});
+
+document.addEventListener('drop', (event) => {
+    const dropzone = findDocDropzone(event.target) || activeDropzone;
+    const files = extractDroppedFiles(event.dataTransfer);
+
+    if (dropzone && files.length > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        clearActiveDropzone();
+
+        const editor = dropzone.closest('[data-markdown-editor][data-doc-image-upload-url]');
+        if (editor) {
+            uploadDocImages(editor, files);
+        }
+        return;
+    }
+
+    if (files.length > 0 && document.querySelector('[data-markdown-editor][data-doc-image-upload-url]')) {
+        event.preventDefault();
+        clearActiveDropzone();
+    }
 });

@@ -21,7 +21,16 @@
     </span>
   </div>
 
-  <div data-doc-dropzone class="rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/25 focus-within:border-blue-400 transition">
+  <div data-doc-dropzone class="relative rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/25 focus-within:border-blue-400 transition">
+    <!-- Drag & Drop Overlay -->
+    <div data-doc-drop-overlay
+      class="hidden pointer-events-none absolute inset-0 z-20 bg-blue-50/90 border-2 border-dashed border-blue-500 rounded-xl flex items-center justify-center">
+      <div class="bg-white/95 px-4 py-2.5 rounded-lg shadow-sm border border-blue-200 text-sm font-bold text-blue-700 flex items-center gap-2">
+        <span aria-hidden="true">📷</span>
+        <span>Drop photo to upload &amp; insert</span>
+      </div>
+    </div>
+
     <!-- Toolbar Row -->
     <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-slate-50 border-b border-slate-200">
       <!-- Write / Preview Tabs -->
