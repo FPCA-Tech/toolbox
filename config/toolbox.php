@@ -25,6 +25,12 @@ return [
             'badge' => 'Publicly Shareable',
             'cta' => 'Open Gallery',
             'copyable' => true,
+            'info_note' => [
+                'label' => 'Website Embed:',
+                'text' => 'This link is what is embedded on the',
+                'link_label' => 'FPCA Recent Services page',
+                'link_url' => 'https://fpcallentown.org/recent-services',
+            ],
             'target' => '_blank',
             'icon' => '⛪',
         ],
@@ -63,7 +69,6 @@ return [
         'allowed_slugs' => [
             'livestream' => 'English Livestream',
             'arabic-livestream' => 'Arabic Livestream',
-            'announcements' => 'Announcements',
         ],
         'livestream_slugs' => [
             'livestream',
