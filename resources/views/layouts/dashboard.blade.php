@@ -1,6 +1,6 @@
 @php
   $tools = config('toolbox.tools', []);
-  $version = config('toolbox.version', '2.3.0');
+  $version = config('toolbox.version');
   $isHomeActive = request()->routeIs('dashboard');
   $activeToolKey = null;
   $activeTool = null;

@@ -44,7 +44,7 @@ class LandingController extends Controller
         return view('landing.index', [
             'publicTools' => $publicTools,
             'quickLinks' => $quickLinks,
-            'version' => config('toolbox.version', '2.3.0'),
+            'version' => config('toolbox.version'),
         ]);
     }
 }
