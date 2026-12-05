@@ -230,9 +230,64 @@ document.addEventListener('click', (event) => {
     }
 });
 
+function indentMarkdownListLines(textarea, outdent) {
+    const value = textarea.value;
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? start;
+
+    const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const rawLineEnd = value.indexOf('\n', end);
+    const lineEnd = rawLineEnd === -1 ? value.length : rawLineEnd;
+
+    const block = value.slice(lineStart, lineEnd);
+    const lines = block.split('\n');
+    const isListBlock = lines.some((line) => /^[ \t]*(?:[-*+]|\d+\.)(?:\s|$)/.test(line));
+    if (!isListBlock) {
+        return false;
+    }
+
+    const indentStep = '    ';
+    let firstLineDelta = 0;
+    let totalDelta = 0;
+
+    const updatedLines = lines.map((line, idx) => {
+        if (outdent) {
+            const match = line.match(/^(?:\t| {1,4})/);
+            if (!match) return line;
+            const removed = match[0].length;
+            if (idx === 0) firstLineDelta = -removed;
+            totalDelta -= removed;
+            return line.slice(removed);
+        }
+
+        if (idx === 0) firstLineDelta = indentStep.length;
+        totalDelta += indentStep.length;
+        return indentStep + line;
+    });
+
+    const replacement = updatedLines.join('\n');
+    textarea.setRangeText(replacement, lineStart, lineEnd, 'preserve');
+
+    const newStart = Math.max(lineStart, start + firstLineDelta);
+    const newEnd = Math.max(newStart, end + totalDelta);
+    textarea.setSelectionRange(newStart, newEnd);
+    return true;
+}
+
 document.addEventListener('keydown', (event) => {
     const textarea = event.target.closest('[data-markdown-textarea]');
-    if (!textarea || (!event.ctrlKey && !event.metaKey) || event.altKey) {
+    if (!textarea || event.altKey) {
+        return;
+    }
+
+    if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) {
+        if (indentMarkdownListLines(textarea, event.shiftKey)) {
+            event.preventDefault();
+        }
+        return;
+    }
+
+    if (!event.ctrlKey && !event.metaKey) {
         return;
     }
 
