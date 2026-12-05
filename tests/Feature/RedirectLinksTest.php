@@ -68,22 +68,36 @@ class RedirectLinksTest extends TestCase
             'target_url' => 'https://www.youtube.com/embed/abc123XYZ?autoplay=1',
         ]);
 
-        // 2. Schedule PDF upload for announcements
-        $pdf = UploadedFile::fake()->create('sunday-bulletin.pdf', 120, 'application/pdf');
+        // 2. Removed 'announcements' slug is rejected by validation
         $this->actingAs($admin)
             ->post('/tools/links', [
                 'slug' => 'announcements',
+                'target_url' => 'https://fpcallentown.org/announcements',
+                'active_at' => now()->format('Y-m-d\TH:i'),
+            ])
+            ->assertSessionHasErrors('slug');
+
+        // 3. Schedule PDF upload for a configured non-livestream slug
+        config(['toolbox.redirect.allowed_slugs' => [
+            ...config('toolbox.redirect.allowed_slugs', []),
+            'bulletin' => 'Bulletin',
+        ]]);
+
+        $pdf = UploadedFile::fake()->create('sunday-bulletin.pdf', 120, 'application/pdf');
+        $this->actingAs($admin)
+            ->post('/tools/links', [
+                'slug' => 'bulletin',
                 'pdf' => $pdf,
                 'active_at' => now()->format('Y-m-d\TH:i'),
             ])
             ->assertRedirect(route('admin.links.index'));
 
-        $pdfLink = RedirectLink::where('slug', 'announcements')->firstOrFail();
+        $pdfLink = RedirectLink::where('slug', 'bulletin')->firstOrFail();
         $this->assertStringContainsString('/uploads/', $pdfLink->target_url);
         $uploadedFileName = basename((string) parse_url($pdfLink->target_url, PHP_URL_PATH));
         Storage::disk('uploads')->assertExists($uploadedFileName);
 
-        // 3. Delete link
+        // 4. Delete link
         $this->actingAs($admin)
             ->delete("/tools/links/{$pdfLink->id}")
             ->assertRedirect(route('admin.links.index'));
@@ -97,23 +111,23 @@ class RedirectLinksTest extends TestCase
         Storage::disk('uploads')->put('old_bulletin.pdf', '%PDF-1.4 old');
         Storage::disk('uploads')->put('still_live.pdf', '%PDF-1.4 live');
 
-        // Expired row for announcements (superseded by a newer live row)
+        // Expired row for bulletin (superseded by a newer live row)
         $expired = RedirectLink::factory()->create([
-            'slug' => 'announcements',
+            'slug' => 'bulletin',
             'target_url' => 'https://tools.fpca.tech/uploads/old_bulletin.pdf',
             'active_at' => now()->subDays(30),
         ]);
 
-        // Current live row for announcements (even if >14 days old, it must be protected!)
+        // Current live row for bulletin (even if >14 days old, it must be protected!)
         $liveOld = RedirectLink::factory()->create([
-            'slug' => 'announcements',
+            'slug' => 'bulletin',
             'target_url' => 'https://tools.fpca.tech/uploads/still_live.pdf',
             'active_at' => now()->subDays(20),
         ]);
 
         // Future scheduled row (must not be deleted)
         $future = RedirectLink::factory()->create([
-            'slug' => 'announcements',
+            'slug' => 'bulletin',
             'target_url' => 'https://fpcallentown.org/next-week',
             'active_at' => now()->addDays(3),
         ]);

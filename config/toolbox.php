@@ -1,14 +1,47 @@
 <?php
 
 return [
-    'version' => '2.1.1',
+    'version' => '2.2.0',
+
+    'public_tools' => [
+        'logbook' => [
+            'name' => 'Tech Team Logbook',
+            'route' => 'logbook.index',
+            'path' => '/logbook',
+            'desc' => 'Submit service and rehearsal notes, review recent entries, or check active tech issues.',
+            'badge' => 'No Login Required',
+            'cta' => 'Open Logbook',
+            'secondary_route' => 'logbook.history',
+            'secondary_label' => 'Browse History',
+            'access_note' => 'Need the PIN to access the logbook? Reach out to the Tech Director, click the link on the workspace, or scan the appropriate QR code.',
+            'target' => '_self',
+            'icon' => '📋',
+        ],
+        'recent-worship-services' => [
+            'name' => 'Recent Worship Services',
+            'route' => 'embed.worship-services',
+            'path' => '/embed/recent-worship-services',
+            'desc' => 'Browse and filter recent and upcoming worship service videos by preacher or worship style. Publicly shareable.',
+            'badge' => 'Publicly Shareable',
+            'cta' => 'Open Gallery',
+            'copyable' => true,
+            'info_note' => [
+                'label' => 'Website Embed:',
+                'text' => 'This link is what is embedded on the',
+                'link_label' => 'FPCA Recent Services page',
+                'link_url' => 'https://fpcallentown.org/recent-services',
+            ],
+            'target' => '_blank',
+            'icon' => '⛪',
+        ],
+    ],
 
     'tools' => [
         'recent-worship-services' => [
             'name' => 'Recent Worship Services',
             'route' => 'embed.worship-services',
             'path' => '/embed/recent-worship-services',
-            'desc' => 'View the embed page for recent worship services. This page is publically shareable.',
+            'desc' => 'View the embed page for recent worship services. This page is publicly shareable.',
             'target' => '_blank',
             'icon' => '⛪',
         ],
@@ -36,7 +69,6 @@ return [
         'allowed_slugs' => [
             'livestream' => 'English Livestream',
             'arabic-livestream' => 'Arabic Livestream',
-            'announcements' => 'Announcements',
         ],
         'livestream_slugs' => [
             'livestream',

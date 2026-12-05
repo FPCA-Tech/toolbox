@@ -15,13 +15,9 @@
   <header class="bg-gray-900 text-white shadow-sm">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
-        @if (!empty($logoLinksHome))
-          <a href="{{ route('logbook.index') }}">
-            <img src="{{ asset('assets/images/logo.png') }}" alt="FPCA Tech" class="h-10 w-auto">
-          </a>
-        @else
+        <a href="{{ route('home') }}" title="Back to FPCA Tech Tools">
           <img src="{{ asset('assets/images/logo.png') }}" alt="FPCA Tech" class="h-10 w-auto">
-        @endif
+        </a>
         <div class="border-l border-gray-700 pl-3.5">
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">@yield('heading', 'Tech Team Logbook')</h1>
           <p class="text-xs text-slate-400">@yield('subheading', 'Service & Rehearsal Notes')</p>
@@ -41,9 +37,19 @@
   <footer class="bg-white border-t border-slate-200 py-4 px-6 text-xs text-slate-400">
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
       <span>&copy; {{ now()->year }} First Presbyterian Church Allentown — Tech Team</span>
-      <a href="{{ route('admin.logbook.index') }}" class="text-slate-500 hover:text-slate-800 font-medium transition">
-        Manage Issues (Admin)
-      </a>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="{{ route('home') }}" class="text-slate-500 hover:text-slate-800 font-medium transition">
+          All Public Tools
+        </a>
+        <span class="text-slate-300" aria-hidden="true">&middot;</span>
+        <a href="{{ route('admin.logbook.index') }}" class="text-slate-500 hover:text-slate-800 font-medium transition">
+          Manage Issues (Admin)
+        </a>
+        <span class="text-slate-300" aria-hidden="true">&middot;</span>
+        <a href="{{ route('dashboard') }}" class="text-slate-500 hover:text-slate-800 font-medium transition">
+          Admin Dashboard
+        </a>
+      </div>
     </div>
   </footer>
 

@@ -15,6 +15,11 @@ A Laravel web application for the First Presbyterian Church Allentown (FPCA) Tec
 
 ## Available Tools & Routes
 
+### Public Landing Page & Admin Dashboard
+
+- **Public Landing Page (`/`):** No login required. Lists public-facing tools (Tech Team Logbook with PIN/access guidance, Recent Worship Services Gallery) and copyable quick links to permanent `/redirect/*` shortlinks (`livestream`, `arabic-livestream`).
+- **Admin Dashboard (`/admin`):** Behind authentication (`auth` middleware). Entry point for Tech Director / admin tools (`/tools/links`, `/tools/logbook`, etc.).
+
 ### 1. Tech Team Logbook & Issue Tracker
 
 A public-facing logbook for volunteers, pastors, and staff paired with an authenticated issue tracker for the Tech Director.
@@ -33,9 +38,9 @@ A public-facing logbook for volunteers, pastors, and staff paired with an authen
 
 ### 2. Link Redirect Manager & Public Redirector
 
-Time-scheduled shortlinks for livestreams, announcements, and PDF bulletins.
+Time-scheduled shortlinks for livestreams and other scheduled destinations.
 
-- **Admin Manager (`/tools/links`):** Behind authentication. Schedule links by slug (`livestream`, `arabic-livestream`, `announcements`) and go-live timestamp (`America/New_York`) using a YouTube Video ID (auto-builds an autoplay embed URL), destination URL, or PDF upload (`public/uploads/`).
+- **Admin Manager (`/tools/links`):** Behind authentication. Schedule links by slug (`livestream`, `arabic-livestream`) and go-live timestamp (`America/New_York`) using a YouTube Video ID (auto-builds an autoplay embed URL), destination URL, or PDF upload (`public/uploads/`).
 - **Public Redirect Endpoint (`/redirect/{slug}`):** Resolves the latest active entry (`active_at <= NOW()`) with `no-store` caching headers and a `302` redirect (falls back to `REDIRECT_FALLBACK_URL`, default `https://fpcallentown.org/`).
 
 ### 3. Recent Worship Services Embed Gallery
