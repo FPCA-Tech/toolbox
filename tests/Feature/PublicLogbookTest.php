@@ -282,7 +282,16 @@ class PublicLogbookTest extends TestCase
         $this->get('/logbook/chapel/livestream')
             ->assertOk()
             ->assertViewHas('selectedService', 'chapel')
-            ->assertViewHas('selectedPost', 'livestream');
+            ->assertViewHas('selectedPost', 'livestream')
+            ->assertViewHas('logbookBasePath', '/logbook')
+            ->assertViewHas('servicesForJs', function (array $servicesForJs): bool {
+                return ($servicesForJs['fellowship_hall']['slug'] ?? null) === 'fellowship-hall'
+                    && ($servicesForJs['sanctuary']['slug'] ?? null) === 'sanctuary'
+                    && ($servicesForJs['chapel']['slug'] ?? null) === 'chapel';
+            })
+            ->assertSee('id="deepLinkLocationInput" value="chapel"', false)
+            ->assertSee('id="deepLinkRoleInput" value="livestream"', false)
+            ->assertSee('window.history.replaceState', false);
     }
 
     public function test_query_parameter_deep_links_prefill_and_ignore_invalid_values(): void
