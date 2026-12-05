@@ -255,30 +255,43 @@
       </div>
     @else
       <!-- Uploaded Photos Library Tab -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
+      <div data-standalone-dropzone
+        data-upload-url="{{ route('admin.docs.images.store') }}"
+        data-csrf-token="{{ csrf_token() }}"
+        class="relative bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5 transition">
+        <!-- Drag & Drop Overlay -->
+        <div data-doc-drop-overlay
+          class="hidden pointer-events-none absolute inset-0 z-20 bg-blue-50/90 border-2 border-dashed border-blue-500 rounded-xl flex items-center justify-center">
+          <div class="bg-white/95 px-5 py-3 rounded-lg shadow-sm border border-blue-200 text-sm font-bold text-blue-700 flex items-center gap-2">
+            <span aria-hidden="true">📷</span>
+            <span>Drop photos to upload to library</span>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">Uploaded Documentation Photos</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Photos uploaded inside the page editor appear here. Copy Markdown to reuse any photo, or remove unused files.
+              Drag &amp; drop photos here, paste screenshots (<kbd class="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px]">Ctrl+V</kbd>), or click Upload Photo. Copy Markdown to reuse any photo.
             </p>
           </div>
           <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shadow-xs">
             <span>+ Upload Photo</span>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden"
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple class="hidden"
               data-standalone-image-upload
               data-upload-url="{{ route('admin.docs.images.store') }}"
               data-csrf-token="{{ csrf_token() }}">
           </label>
         </div>
 
-        <div id="standalone-upload-status" class="hidden rounded-lg px-3.5 py-2.5 text-xs font-medium"></div>
+        <div id="standalone-upload-status" data-standalone-upload-status class="hidden rounded-lg px-3.5 py-2.5 text-xs font-medium"></div>
 
         @if ($images->isEmpty())
-          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 py-12 px-6 text-center">
+          <div data-standalone-upload-trigger role="button" tabindex="0"
+            class="rounded-xl border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/40 py-12 px-6 text-center transition cursor-pointer">
             <p class="text-sm font-semibold text-slate-700">No photos uploaded yet</p>
             <p class="text-xs text-slate-500 mt-1">
-              You can upload photos here, or simply drag &amp; drop, paste screenshots, or click "Photo" while editing any documentation page.
+              Drag &amp; drop photos here, paste a screenshot, or click to choose files from your computer.
             </p>
           </div>
         @else
@@ -352,42 +365,6 @@
           buttonElement.textContent = originalText;
           buttonElement.classList.remove('border-emerald-300', 'bg-emerald-50', 'text-emerald-700');
         }, 1800);
-      });
-    }
-
-    const standaloneInput = document.querySelector('[data-standalone-image-upload]');
-    if (standaloneInput) {
-      standaloneInput.addEventListener('change', async (event) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        const statusEl = document.getElementById('standalone-upload-status');
-        statusEl.className = 'rounded-lg px-3.5 py-2.5 text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200';
-        statusEl.textContent = `Uploading ${file.name}...`;
-
-        const formData = new FormData();
-        formData.append('image', file);
-
-        try {
-          const response = await fetch(standaloneInput.dataset.uploadUrl, {
-            method: 'POST',
-            headers: {
-              'X-CSRF-TOKEN': standaloneInput.dataset.csrfToken,
-              'Accept': 'application/json',
-            },
-            body: formData,
-          });
-          const payload = await response.json();
-          if (!response.ok) {
-            throw new Error(payload?.errors?.image?.[0] || payload?.message || 'Upload failed.');
-          }
-          window.location.reload();
-        } catch (err) {
-          statusEl.className = 'rounded-lg px-3.5 py-2.5 text-xs font-medium bg-red-50 text-red-800 border border-red-200';
-          statusEl.textContent = err.message || 'Could not upload photo.';
-        } finally {
-          standaloneInput.value = '';
-        }
       });
     }
   </script>
