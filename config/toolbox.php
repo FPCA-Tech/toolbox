@@ -27,22 +27,20 @@ return [
             'target' => '_self',
             'icon' => '📋',
         ],
+    ],
+
+    'public_embeds' => [
         'recent-worship-services' => [
             'name' => 'Recent Worship Services',
             'route' => 'embed.worship-services',
             'path' => '/embed/recent-worship-services',
-            'desc' => 'Browse and filter recent and upcoming worship service videos by preacher or worship style. Publicly shareable.',
-            'badge' => 'Publicly Shareable',
-            'cta' => 'Open Gallery',
-            'copyable' => true,
+            'icon' => '⛪',
             'info_note' => [
                 'label' => 'Website Embed:',
-                'text' => 'This link is what is embedded on the',
+                'text' => 'Embedded on the',
                 'link_label' => 'FPCA Recent Services page',
                 'link_url' => 'https://fpcallentown.org/recent-services',
             ],
-            'target' => '_blank',
-            'icon' => '⛪',
         ],
     ],
 
